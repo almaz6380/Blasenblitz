@@ -61,6 +61,11 @@
   .wallet { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; }
   .coin { color: var(--accent); }
   .stars { font-size: 34px; text-align: center; letter-spacing: 6px; }
+  .welt { display: flex; align-items: center; gap: 8px; }
+  .welt .btn { width: 48px; flex: none; }
+  .welt .title { flex: 1; line-height: 1.1; }
+  .welt .title small { display: block; font-size: 15px; color: var(--accent); }
+  #levelPanel .scroll { border-radius: 14px; }
   .karte { position: relative; width: min(300px, 100%); margin: 0 auto; flex: none; }
   .karte svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .lv { position: absolute; width: 62px; height: 62px; transform: translate(-50%, -50%); border-radius: 50%; padding: 0;
@@ -158,7 +163,7 @@
 
   <!-- Level-Auswahl -->
   <div class="panel tall hidden" id="levelPanel">
-    <div class="title">🗺️ Abenteuer</div>
+    <div class="welt"><button class="btn ghost small" id="weltZur" aria-label="Vorige Welt">◀</button><div class="title" id="weltName"></div><button class="btn ghost small" id="weltVor" aria-label="Nächste Welt">▶</button></div>
     <div class="note" id="levelNote"></div>
     <div class="scroll"><div class="karte" id="levelGrid"></div></div>
     <button class="btn ghost" data-back>Zurück</button>
@@ -404,18 +409,53 @@ const SHAPES = [
   (r, c, n) => !(r >= 2 && Math.abs(c - (n - 1) / 2) < r - 1.5),      // Bogen
   (r, c) => r < 2 || (r + c) % 3 !== 0,                               // Waben
   (r, c, n) => r < 3 || Math.abs(c - (n - 1) / 2) > 2,                // Tor in der Mitte
+  // ab Level 41 zusätzlich (die ersten sechs behalten ihre Nummer, damit Level 1–40 gleich bleiben)
+  (r, c) => r === 0 || c % 3 !== 1,                                   // Vorhang
+  (r, c, n) => Math.abs(c - (n - 1) / 2) >= r * 0.7 - 1,              // V
+  (r, c) => r < 1 || (c + Math.floor(r / 2)) % 5 !== 4,               // schräge Streifen
+  (r, c) => r < 2 || (Math.floor(c / 2) + Math.floor(r / 2)) % 2 === 0, // Schachbrett
+  (r, c, n) => r < 2 || c < 3 || c > n - 4,                           // zwei Türme
+  (r, c, n, rows) => r < 2 || Math.abs(c - (n - 1) / 2) <= Math.min(r, rows - r) + 1, // Raute
 ];
+/** 1000 Level in 10 Welten zu je 100. Jede Welt setzt einen Schwerpunkt (Faktoren auf Eis, Stein, Kette, Münzen). */
+const WELT_GROESSE = 100, MAX_LEVEL = 1000;
+const WELTEN = [
+  { name: "Bonbon-Tal", farbe: "#b065ff", ice: 1, stone: 1, chain: 1, coin: 1 },
+  { name: "Eisgipfel", farbe: "#5fd3ff", ice: 2, stone: 0.5, chain: 0.7, coin: 1 },
+  { name: "Dschungel", farbe: "#3ddc84", ice: 0.5, stone: 0.7, chain: 2, coin: 1 },
+  { name: "Meerestiefe", farbe: "#2f7bff", ice: 1, stone: 0.5, chain: 1, coin: 2 },
+  { name: "Wüste", farbe: "#ffb347", ice: 0.3, stone: 2, chain: 0.8, coin: 1 },
+  { name: "Vulkan", farbe: "#ff4d3d", ice: 0.3, stone: 2.2, chain: 1.2, coin: 1 },
+  { name: "Wolkenstadt", farbe: "#ff9ad5", ice: 1, stone: 0.6, chain: 1, coin: 1.5 },
+  { name: "Kristallhöhle", farbe: "#8f7bff", ice: 1.8, stone: 1, chain: 1.5, coin: 1 },
+  { name: "Weltall", farbe: "#3a4bd8", ice: 1.3, stone: 1.3, chain: 1.3, coin: 1 },
+  { name: "Regenbogen-Schloss", farbe: "#ffd34d", ice: 1.5, stone: 1.5, chain: 1.5, coin: 1.5 },
+];
+const weltVon = L => Math.min(WELTEN.length, Math.max(1, Math.ceil(L / WELT_GROESSE)));
 function levelParams(L) {
-  return {
+  if (L <= 40) return {
     colors: L <= 5 ? 3 : L <= 12 ? 4 : L <= 22 ? 5 : 6,
     rows: 4 + Math.min(Math.floor(L / 2), 6),
     ice: L >= 7 ? Math.min(0.03 + L * 0.004, 0.14) : 0,
     coin: 0.04,
-    shape: L <= 2 ? 0 : L % SHAPES.length,
+    shape: L <= 2 ? 0 : L % 6,
     stone: L >= 8 ? Math.min(0.015 + (L - 8) * 0.002, 0.06) : 0,
     chain: L >= 12 ? Math.min(0.02 + (L - 12) * 0.002, 0.06) : 0,
     boss: L % 10 === 0 ? 3 : 0,
     missLimit: L <= 3 ? 10 : L <= 6 ? 8 : L <= 14 ? 7 : L <= 24 ? 6 : L <= 34 ? 5 : 4,
+  };
+  // ab Level 41: langsam steigend über alle Welten (t), im Zehner-Rhythmus: nach dem Boss zwei leichtere Level
+  const w = WELTEN[weltVon(L) - 1], t = Math.min((L - 40) / 960, 1), i = (L - 1) % 10, atem = i <= 1, h = 1 + 0.4 * t;
+  return {
+    colors: atem && t < 0.3 ? 5 : 6,
+    rows: 10,
+    ice: Math.min((0.08 + 0.06 * t) * w.ice * h, 0.25),
+    coin: 0.04 * w.coin,
+    shape: L % SHAPES.length,
+    stone: Math.min((0.035 + 0.03 * t) * w.stone * h, 0.12),
+    chain: Math.min((0.035 + 0.03 * t) * w.chain * h, 0.12),
+    boss: L % 10 === 0 ? 3 : 0,
+    missLimit: atem ? 6 : L % 10 === 0 ? 5 : t < 0.2 ? 5 : 4,
   };
 }
 function fillBoard(b, rng, p) {
@@ -825,7 +865,7 @@ function cannonImg(can) {
 /** Knöpfe und Fenster bekommen ihre Bild-Optik (CSS-Klasse „gfx“) erst, wenn alle ihre Bilder da sind. */
 const UI_BILDER = ["fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund"];
 function onGrafik() {
-  sprites.clear(); cannonCache.clear(); applyIcons();
+  sprites.clear(); cannonCache.clear(); weltBgCache.clear(); applyIcons();
   if (UI_BILDER.every(n => IMG[n])) document.documentElement.classList.add("gfx");
   if (app.mode === "menu") refreshMenu();
 }  // Bilder laden erst nach dem Skript, app existiert dann schon
@@ -1107,8 +1147,22 @@ function pill(x, y, w, h, fill, stroke) { rr(x, y, w, h, h / 2); ctx.fillStyle =
 function text(t, x, y, size, color = "#fff", align = "center", weight = 800) {
   ctx.font = `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = color; ctx.fillText(t, x, y);
 }
+/** Hintergrund einer Welt: eigenes Bild welt-N.jpg, sonst der Spiel-Hintergrund in der Farbe der Welt eingefärbt. */
+const weltBgCache = new Map();
+function weltBild(w) {
+  if (IMG["welt-" + w]) return IMG["welt-" + w];
+  if (!IMG.spiel || w === 1) return IMG.spiel;
+  let c = weltBgCache.get(w);
+  if (!c) {
+    c = document.createElement("canvas"); c.width = CW; c.height = CH; const g = c.getContext("2d");
+    g.drawImage(IMG.spiel, 0, 0, CW, CH);
+    g.globalCompositeOperation = "color"; g.globalAlpha = 0.6; g.fillStyle = WELTEN[w - 1].farbe; g.fillRect(0, 0, CW, CH);
+    weltBgCache.set(w, c);
+  }
+  return c;
+}
 function drawBackground(t) {
-  const bg = app.mode === "menu" ? IMG.start : IMG.spiel;
+  const bg = app.mode === "menu" ? IMG.start : app.mode === "adv" && app.g ? weltBild(weltVon(app.g.level)) : IMG.spiel;
   if (bg) { ctx.drawImage(bg, 0, 0, CW, CH); if (app.mode === "menu") return; }
   else {
   const gr = ctx.createLinearGradient(0, 0, 0, CH); gr.addColorStop(0, "#1d0f3d"); gr.addColorStop(0.6, "#120a24"); gr.addColorStop(1, "#0a0616");
@@ -1379,7 +1433,7 @@ function refreshMenu() {
   $("helpBtn").innerHTML = ico("symbol-hilfe", "❓");
 }
 Wallet.onChange(() => { $("mCoins").textContent = Wallet.coins(); $("sCoins").textContent = Wallet.coins(); $("tCoins").textContent = Wallet.coins(); });
-const levelCap = () => Math.max(30, state.level);
+const levelCap = () => MAX_LEVEL;
 
 function toMenu(msg) {
   if (typeof updateMusic === "function") updateMusic(true);
@@ -1393,34 +1447,46 @@ function toMenu(msg) {
   showPanel("menuPanel");
 }
 
-// Abenteuer als Karte: geschwungener Weg von unten (Level 1) nach oben, gepunktete Linie zwischen runden Knöpfen
+// Abenteuer als Karte: eine Welt mit 100 Leveln als geschwungener Weg von unten nach oben, Umschalter für die Welten
 const KARTE_STEP = 80;
-function kartePunkt(L, cap) { return [50 + Math.sin(L * 0.85) * 30, (cap - L) * KARTE_STEP + 56]; }
-function openLevels() {
-  const grid = $("levelGrid"), cap = levelCap(), H = cap * KARTE_STEP + 40;
+function kartePunkt(i, n) { return [50 + Math.sin(i * 0.85) * 30, (n - i) * KARTE_STEP + 56]; }
+let karteWelt = 1;
+function openLevels(welt) {
+  karteWelt = typeof welt === "number" ? welt : weltVon(Math.min(state.level, MAX_LEVEL));
+  const wd = WELTEN[karteWelt - 1], von = (karteWelt - 1) * WELT_GROESSE + 1, n = WELT_GROESSE;
+  const grid = $("levelGrid"), H = n * KARTE_STEP + 40;
   grid.style.height = H + "px";
-  const pfad = bis => { let d = ""; for (let L = 1; L <= bis; L++) { const [x, y] = kartePunkt(L, cap); d += (L === 1 ? "M" : "L") + x.toFixed(1) + " " + y; } return d; };
+  $("weltName").innerHTML = `Welt ${karteWelt}<small>${wd.name}</small>`;
+  $("weltZur").disabled = karteWelt <= 1; $("weltVor").disabled = karteWelt >= WELTEN.length;
+  grid.parentElement.style.background = `linear-gradient(180deg, ${wd.farbe}33, ${wd.farbe}11)`;
+  const pfad = bis => { let d = ""; for (let i = 1; i <= bis; i++) { const [x, y] = kartePunkt(i, n); d += (i === 1 ? "M" : "L") + x.toFixed(1) + " " + y; } return d; };
   grid.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">
-    <path d="${pfad(cap)}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 14" vector-effect="non-scaling-stroke"/>
-    <path d="${pfad(Math.min(state.level, cap))}" fill="none" stroke="#ffd34d" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 14" vector-effect="non-scaling-stroke"/></svg>`;
-  for (let L = 1; L <= cap; L++) {
-    const [x, y] = kartePunkt(L, cap), offen = L <= state.level, s = state.stars[L] || 0;
+    <path d="${pfad(n)}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 14" vector-effect="non-scaling-stroke"/>
+    <path d="${pfad(Math.max(0, Math.min(state.level - von + 1, n)))}" fill="none" stroke="#ffd34d" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 14" vector-effect="non-scaling-stroke"/></svg>`;
+  for (let i = 1; i <= n; i++) {
+    const L = von + i - 1, [x, y] = kartePunkt(i, n), offen = L <= state.level, s = state.stars[L] || 0;
     const b = document.createElement("button"); b.className = "lv" + (L === state.level ? " cur" : "");
     b.style.left = x + "%"; b.style.top = y + "px"; b.disabled = !offen;
+    if (L >= 100) b.style.fontSize = "17px";
     b.innerHTML = `${L % 10 === 0 ? '<span class="kr">👑</span>' : ""}${L}${offen ? (L < state.level ? `<small>${starsHtml(s)}</small>` : "") : '<span class="zu">🔒</span>'}`;
     b.onclick = () => openPre("adv", L);
     grid.appendChild(b);
   }
   const total = Object.values(state.stars).reduce((a, b) => a + b, 0);
-  $("levelNote").innerHTML = `${IMG["symbol-stern"] ? '<img class="coin-ico" src="grafik/symbol-stern.png" alt="">' : "⭐"} <b>${total}</b> Sterne gesammelt. Räume das Feld leer, um das nächste Level freizuschalten.`;
+  $("levelNote").innerHTML = `${IMG["symbol-stern"] ? '<img class="coin-ico" src="grafik/symbol-stern.png" alt="">' : "⭐"} <b>${total}</b> Sterne · ${Math.min(state.level - 1, MAX_LEVEL)} von ${MAX_LEVEL} Leveln geschafft`;
   showPanel("levelPanel");
-  setTimeout(() => { const cur = grid.querySelector(".cur"); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "center" }); }, 0);
+  setTimeout(() => {
+    const cur = grid.querySelector(".cur"), sc = grid.parentElement;
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "center" }); else sc.scrollTop = sc.scrollHeight;
+  }, 0);
 }
 
+$("weltZur").onclick = () => openLevels(Math.max(1, karteWelt - 1));
+$("weltVor").onclick = () => openLevels(Math.min(WELTEN.length, karteWelt + 1));
 let pre = { mode: "adv", level: 1, use: {} };
 function openPre(mode, level) {
   pre = { mode, level, use: {} };
-  $("preTitle").textContent = mode === "adv" ? `Level ${level}` : "♾️ Endlos";
+  $("preTitle").textContent = mode === "adv" ? `Level ${level} · ${WELTEN[weltVon(level) - 1].name}` : "♾️ Endlos";
   const p = levelParams(level);
   $("preNote").innerHTML = mode === "adv"
     ? `${p.colors} Farben${p.ice ? " · mit Eiskugeln" : ""} · Decke sinkt nach ${p.missLimit} Fehlschüssen`
@@ -1521,9 +1587,14 @@ function finishSolo() {
     if (g.won) {
       coins += 10 + 5 * st;
       state.stars[g.level] = Math.max(state.stars[g.level] || 0, st);
-      if (g.level >= state.level) state.level = g.level + 1;
+      const neu = g.level >= state.level;
+      if (neu) state.level = g.level + 1;
       title = `<span class="win">Level ${g.level} geschafft!</span>`; starsTxt = starsHtml(st);
-      main = ["Weiter: Level " + (g.level + 1), () => openPre("adv", g.level + 1)];
+      main = g.level >= MAX_LEVEL ? ["Alle Welten geschafft!", () => openLevels()] : ["Weiter: Level " + (g.level + 1), () => openPre("adv", g.level + 1)];
+      if (neu && g.level % WELT_GROESSE === 0) { // Welt geschafft: großer Bonus, nächste Welt geht auf
+        coins += 500;
+        if (g.level < MAX_LEVEL) setTimeout(() => showToast(`🌍 Welt ${weltVon(g.level + 1)} „${WELTEN[weltVon(g.level + 1) - 1].name}“ ist offen!`), 400);
+      }
       note = st < 3 ? `Für ${st + 1} Sterne: ${(g.n0 * (st === 1 ? STAR2 : STAR3)).toLocaleString("de-DE")} Punkte` : "Volle Sterne!";
       delete state.fails[g.level];
     } else {

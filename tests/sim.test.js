@@ -9,7 +9,7 @@ if (a < 0 || b < 0) throw new Error("SIM-Marker in index.html nicht gefunden");
 const code = html.slice(a, b);
 const bare = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 if (/Math\.random|Date\b|document\.|window\./.test(bare)) throw new Error("SIM-Block darf kein Math.random, Date oder DOM nutzen");
-const S = new Function(code + ";return { Board, Game, Bot, trace, snapCell, levelParams, R, ROWH, W, COLS, LOSE_Y, DT, CHARGE_MAX, GARB, STAR2, STAR3 };")();
+const S = new Function(code + ";return { Board, Game, Bot, trace, snapCell, levelParams, WELTEN, weltVon, MAX_LEVEL, R, ROWH, W, COLS, LOSE_Y, DT, CHARGE_MAX, GARB, STAR2, STAR3 };")();
 const { Board, Game, Bot, trace, R, W, COLS, GARB } = S;
 
 let failed = 0;
@@ -175,6 +175,24 @@ function play(mode, opts, maxShots = 400) {
   console.log(`     Mensch-Ersatz gewinnt: L1–10 ${pc(1)} %, L11–20 ${pc(2)} %, L21–30 ${pc(3)} %, L31–40 ${pc(4)} %; Punkte/Kugel Mitte ${pk[pk.length >> 1].toFixed(0)}, bestes Viertel ab ${pk[(pk.length * 3) >> 2].toFixed(0)}`);
   check(pc(1) >= 90 && pc(2) >= 70 && pc(3) >= 55, "Schwierigkeit steigt sanft (Ziele: ≥ 90 %, ≥ 70 %, ≥ 55 %)");
   check(pc(4) < pc(1), "Späte Level sind schwerer als frühe");
+}
+
+// 6c) 1000 Level in 10 Welten: alle bauen sich, Stichproben pro Welt sind lösbar, später wird es schwerer
+{
+  let minN = 1e9; for (let L = 1; L <= S.MAX_LEVEL; L++) minN = Math.min(minN, new Game({ mode: "adv", seed: 1000 + L, level: L }).n0);
+  check(minN >= 30 && S.WELTEN.length === 10 && S.weltVon(100) === 1 && S.weltVon(101) === 2 && S.weltVon(1000) === 10, `Alle ${S.MAX_LEVEL} Level haben genug Kugeln (mindestens ${minN}), 10 Welten zu je 100`);
+  const run = (L, skill, err, seed) => { const g = new Game({ mode: "adv", seed: 1000 + L, level: L }), bot = new Bot(seed, skill, err); let guard = 0;
+    while (!g.over && g.shots < 250 && guard++ < 400000) { if (!g.shot) { const m = bot.think(g); if (m.swap) g.swap(); g.fire(m.a); } g.step(); } return g.won ? 1 : 0; };
+  const mensch = [], perfekt = [];
+  for (let w = 1; w <= 10; w++) {
+    let h = 0, hn = 0;
+    for (const off of [3, 29, 58, 86, 100]) { const L = (w - 1) * 100 + off; perfekt.push(run(L, 1, 0, L)); for (let s = 0; s < 3; s++) { h += run(L, 0.2, 0.08, s * 7919 + L); hn++; } }
+    mensch.push(Math.round(100 * h / hn));
+  }
+  const pOk = perfekt.reduce((a, b) => a + b, 0);
+  console.log(`     Mensch-Ersatz je Welt: ${mensch.map((q, i) => `W${i + 1} ${q} %`).join(", ")}`);
+  check(pOk >= perfekt.length - 2, `Perfekter Computer schafft ${pOk} von ${perfekt.length} Stichproben aus allen Welten`);
+  check(mensch[0] >= 80 && mensch[9] < mensch[0] && Math.min(...mensch) >= 25, "Welten werden schwerer, bleiben aber machbar (W1 ≥ 80 %, keine unter 25 %)");
 }
 
 // 7) Duell: Angriff erzeugt Müll beim Gegner
