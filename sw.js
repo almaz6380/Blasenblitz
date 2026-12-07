@@ -1,5 +1,5 @@
 // Blasenblitz Service-Worker: macht das Spiel installierbar und die Solo-Modi offline spielbar.
-const VERSION = "blasenblitz-v6";
+const VERSION = "blasenblitz-v7";
 const PEER = "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",
   "./grafik/kugel-0.png", "./grafik/kugel-1.png", "./grafik/kugel-2.png", "./grafik/kugel-3.png", "./grafik/kugel-4.png", "./grafik/kugel-5.png", "./grafik/bombe.png", "./grafik/symbol-endlos.png", "./grafik/symbol-taeglich.png", "./grafik/symbol-duell.png", "./grafik/symbol-shop.png", "./grafik/symbol-aufgaben.png", "./grafik/symbol-muenze.png", "./grafik/symbol-stern.png", "./grafik/symbol-ton.png", "./grafik/symbol-hilfe.png",
@@ -23,7 +23,7 @@ self.addEventListener("activate", event => {
 });
 self.addEventListener("fetch", event => {
   const req = event.request, url = new URL(req.url);
-  if (req.method !== "GET") return;
+  if (req.method !== "GET" || url.pathname.includes("/api/")) return;   // Rangliste immer frisch aus dem Netz
   // Seite selbst: erst Netz (damit Updates ankommen), sonst gespeicherte Version
   if (req.mode === "navigate") {
     event.respondWith((async () => {
