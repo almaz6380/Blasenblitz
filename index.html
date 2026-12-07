@@ -91,6 +91,29 @@
   .coin-ico { height: 1.15em; width: auto; vertical-align: -0.25em; }
   .stars img { height: 46px; margin: 0 3px; }
   .stars img.leer { opacity: .25; filter: grayscale(1); }
+  /* Bild-Optik aus grafik/ (nur wenn alle Knopf- und Fensterbilder geladen sind) */
+  .gfx .btn { background: none; border: 0 solid transparent; border-radius: 0;
+    border-image: url(grafik/knopf-gelb.png) 0 86 fill / 0 26px stretch; padding-top: 12px; padding-bottom: 17px; }
+  .gfx .btn.alt { border-image-source: url(grafik/knopf-tuerkis.png); }
+  .gfx .btn.pink { border-image-source: url(grafik/knopf-pink.png); }
+  .gfx .btn.ghost { border-image-source: url(grafik/knopf-dunkel.png); padding-top: 10px; padding-bottom: 13px; }
+  .gfx .btn.small { border-image-width: 0 17px; padding: 8px 14px 11px; }
+  .gfx .btn:disabled { filter: grayscale(.85) brightness(.75); }
+  .gfx #soundBtn, .gfx #helpBtn, .gfx .quit { border: 0; border-image: none; background: url(grafik/knopf-rund.png) center / contain no-repeat;
+    width: 46px; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .gfx .quit { width: 40px; height: 40px; }
+  @media (max-width: 380px) {
+    .gfx #soundBtn, .gfx #helpBtn { width: 40px; height: 40px; }
+    .row > .btn.ghost { font-size: 13px; }
+    .row > .btn.ghost .ico { height: 1.3em; margin-right: 2px; }
+    #shopBtn { padding-left: 10px; padding-right: 10px; }
+  }
+  .gfx #soundBtn .ico, .gfx #helpBtn .ico { height: 26px; margin: 0; }
+  .gfx .panel { background: none; border: 0 solid transparent; border-radius: 0; padding: 18px 18px 22px;
+    border-image: url(grafik/fenster.png) 64 fill / 26px stretch; }
+  .badge { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: 1em; background: #ff4d6d; color: #fff;
+    font-size: .85em; line-height: 1.4em; text-align: center; vertical-align: .1em; }
+  #shopBtn { flex: none; width: auto; padding-left: 14px; padding-right: 14px; }
   .toast { position: absolute; top: 13%; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line);
     padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; transition: opacity .3s; pointer-events: none; opacity: 0; z-index: 5; }
   .quit { position: absolute; left: 10px; top: max(10px, env(safe-area-inset-top)); width: 38px; height: 38px; border-radius: 50%;
@@ -700,10 +723,18 @@ const sprites = new Map();
 /* Grafiken aus grafik/ (mit Gemini erzeugt, freigestellt mit werkzeug/freistellen.js).
    Fehlt eine Datei oder lädt sie nicht, bleibt die gezeichnete Fassung bzw. das Emoji. */
 const GRAFIK = ["kugel-0", "kugel-1", "kugel-2", "kugel-3", "kugel-4", "kugel-5", "bombe",
-  "symbol-endlos", "symbol-taeglich", "symbol-duell", "symbol-shop", "symbol-aufgaben", "symbol-muenze", "symbol-stern", "symbol-ton", "symbol-hilfe"];
+  "symbol-abenteuer", "symbol-endlos", "symbol-taeglich", "symbol-duell", "symbol-shop", "symbol-aufgaben", "symbol-muenze", "symbol-stern", "symbol-ton", "symbol-hilfe",
+  "logo", "start.jpg", "spiel.jpg", "fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund"];
+const grafikDatei = n => `grafik/${n.includes(".") ? n : n + ".png"}`;
 const IMG = {};
-for (const n of GRAFIK) { const im = new Image(); im.onload = () => { IMG[n] = im; onGrafik(); }; im.src = `grafik/${n}.png`; }
-function onGrafik() { sprites.clear(); applyIcons(); if (app.mode === "menu") refreshMenu(); }  // Bilder laden erst nach dem Skript, app existiert dann schon
+for (const n of GRAFIK) { const im = new Image(); im.onload = () => { IMG[n.split(".")[0]] = im; onGrafik(); }; im.src = grafikDatei(n); }
+/** Knöpfe und Fenster bekommen ihre Bild-Optik (CSS-Klasse „gfx“) erst, wenn alle ihre Bilder da sind. */
+const UI_BILDER = ["fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund"];
+function onGrafik() {
+  sprites.clear(); applyIcons();
+  if (UI_BILDER.every(n => IMG[n])) document.documentElement.classList.add("gfx");
+  if (app.mode === "menu") refreshMenu();
+}  // Bilder laden erst nach dem Skript, app existiert dann schon
 /** HTML für ein Symbol: Bild, wenn geladen, sonst das Emoji. */
 function ico(name, emoji, cls = "ico") { return IMG[name] ? `<img class="${cls}" src="grafik/${name}.png" alt="">` : emoji; }
 const coinIco = () => ico("symbol-muenze", "🪙", "coin-ico");
@@ -881,8 +912,12 @@ function text(t, x, y, size, color = "#fff", align = "center", weight = 800) {
   ctx.font = `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = color; ctx.fillText(t, x, y);
 }
 function drawBackground(t) {
+  const bg = app.mode === "menu" ? IMG.start : IMG.spiel;
+  if (bg) { ctx.drawImage(bg, 0, 0, CW, CH); if (app.mode === "menu") return; }
+  else {
   const gr = ctx.createLinearGradient(0, 0, 0, CH); gr.addColorStop(0, "#1d0f3d"); gr.addColorStop(0.6, "#120a24"); gr.addColorStop(1, "#0a0616");
   ctx.fillStyle = gr; ctx.fillRect(0, 0, CW, CH);
+  }
   for (const [x, y, r, p] of stars) { ctx.globalAlpha = 0.25 + 0.35 * Math.sin(t * 1.5 + p * 9) ** 2; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
   ctx.globalAlpha = 1;
 }
@@ -1006,6 +1041,13 @@ function drawOverlay(t) {
   }
 }
 function drawMenuLogo(t) {
+  if (IMG.logo && IMG.start) {
+    const w = 620, h = w * IMG.logo.height / IMG.logo.width, y = 190 + Math.sin(t * 2) * 6;
+    ctx.drawImage(IMG.logo, (CW - w) / 2, y - h / 2, w, h);
+    ctx.save(); ctx.shadowColor = "#000a"; ctx.shadowBlur = 8;
+    text("Zielen · Verbinden · Blitzen", CW / 2, y + h / 2 + 34, 28, "#efe6ff", "center", 800); ctx.restore();
+    return;
+  }
   ctx.fillStyle = "rgba(10,6,22,0.45)"; ctx.fillRect(0, 0, CW, CH);
   const y = 210 + Math.sin(t * 2) * 6;
   ctx.save(); ctx.shadowColor = "#b065ff"; ctx.shadowBlur = 30;
@@ -1017,10 +1059,10 @@ function render(t) {
   ctx.save();
   if (app.shake > 0) ctx.translate((Math.random() - 0.5) * 16 * app.shake, (Math.random() - 0.5) * 16 * app.shake);
   drawBackground(t);
-  const g = app.g;
-  if (g) drawField(g, t);
+  const g = app.g, startBild = app.mode === "menu" && IMG.start;
+  if (g && !startBild) drawField(g, t);
   // Teilchen und fallende Kugeln
-  for (const p of app.parts) {
+  if (!startBild) for (const p of app.parts) {
     const f = 1 - p.t / p.life;
     if (p.ball) drawBall(p.ball, p.x, p.y, 1, Math.min(1, f * 2));
     else { ctx.globalAlpha = f; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * f + 1, 0, 7); ctx.fill(); }
@@ -1086,14 +1128,14 @@ function refreshMenu() {
   $("mCoins").textContent = Wallet.coins();
   const s = Wallet.streak();
   $("mStreak").textContent = s > 1 ? `🔥 ${s} Tage in Folge` : "";
-  $("advBtn").textContent = `🗺️ Abenteuer · Level ${Math.min(state.level, levelCap())}`;
+  $("advBtn").innerHTML = ico("symbol-abenteuer", "🗺️") + ` Abenteuer · Level ${Math.min(state.level, levelCap())}`;
   $("endlessBtn").innerHTML = ico("symbol-endlos", "♾️") + (state.best ? ` ${state.best.toLocaleString("de-DE")}` : " Endlos");
   const dd = state.daily.day === todayStr();
   $("dailyBtn").innerHTML = ico("symbol-taeglich", "📅") + (dd ? ` ${state.daily.score.toLocaleString("de-DE")}` : " Täglich");
   $("duelBtn").innerHTML = ico("symbol-duell", "👥") + " Online-Duell";
   $("shopBtn").innerHTML = ico("symbol-shop", "🛒") + " Shop";
   const open = Wallet.tasks().filter(t => t.prog >= t.n && !t.claimed).length + (Wallet.bonusOpen() ? 1 : 0);
-  $("tasksBtn").innerHTML = ico("symbol-aufgaben", open ? "🎁" : "✅") + (open ? ` Aufgaben ${open}` : " Aufgaben");
+  $("tasksBtn").innerHTML = ico("symbol-aufgaben", open ? "🎁" : "✅") + " Aufgaben" + (open ? ` <b class="badge">${open}</b>` : "");
   $("soundBtn").innerHTML = IMG["symbol-ton"] ? `<img class="ico${state.sound ? "" : " off"}" src="grafik/symbol-ton.png" alt="">` : state.sound ? "🔊" : "🔇";
   $("helpBtn").innerHTML = ico("symbol-hilfe", "❓");
 }
@@ -1528,7 +1570,7 @@ $("shareBtn").onclick = async () => {
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => { refreshMenu(); showPanel("menuPanel"); };
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
-window.BL = { app, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y, GRAFIK, IMG };
+window.BL = { app, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y, GRAFIK, IMG, grafikDatei };
 
 toMenu();
 if (params.get("join")) { $("codeInput").value = params.get("join"); joinGame(params.get("join")); history.replaceState(null, "", location.pathname + (LOCAL_NET ? "?net=local" : "")); }
