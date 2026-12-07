@@ -1,0 +1,132 @@
+// Prüft den Spielkern ohne Browser: Raster, Andocken, Treffer, Spezialkugeln, Determinismus, Lösbarkeit.
+// Aufruf: node tests/sim.test.js   (Node 18+, keine Abhängigkeiten)
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const a = html.indexOf("/* SIM-START"), b = html.indexOf("/* SIM-END */");
+if (a < 0 || b < 0) throw new Error("SIM-Marker in index.html nicht gefunden");
+const code = html.slice(a, b);
+const bare = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+if (/Math\.random|Date\b|document\.|window\./.test(bare)) throw new Error("SIM-Block darf kein Math.random, Date oder DOM nutzen");
+const S = new Function(code + ";return { Board, Game, Bot, trace, snapCell, levelParams, R, ROWH, W, COLS, LOSE_Y, DT, CHARGE_MAX, GARB };")();
+const { Board, Game, Bot, trace, R, W, COLS, GARB } = S;
+
+let failed = 0;
+const check = (ok, msg) => { console.log(`${ok ? "OK  " : "FAIL"} ${msg}`); if (!ok) failed++; };
+
+// 1) Raster: Nachbarn in versetzten Reihen
+{
+  const bd = new Board();
+  check(bd.ncols(0) === COLS && bd.ncols(1) === COLS - 1, "Gerade Reihe 11, versetzte Reihe 10 Kugeln");
+  const n = bd.neighbors(1, 3).map(p => p.join(",")).sort().join(" ");
+  check(n === "0,3 0,4 1,2 1,4 2,3 2,4", `Nachbarn in versetzter Reihe (${n})`);
+  for (let c = 0; c < 11; c++) bd.set(0, c, { k: 0 });
+  bd.pushRow(() => ({ k: 1 }));
+  check(bd.shifted(1) === false && bd.shifted(0) === true && bd.get(1, 10).k === 0, "Neue Reihe oben: alte Reihen behalten ihre Lage");
+}
+
+// 2) Schuss gerade nach oben dockt an der Decke an, Winkel prallt an der Wand ab
+{
+  const bd = new Board();
+  const t = trace(bd, 0);
+  check(t.r === 0 && t.c === 5 && t.bounces === 0, `Gerader Schuss landet oben in der Mitte (${t.r},${t.c})`);
+  const t2 = trace(bd, 1.2);
+  check(t2.bounces >= 1 && t2.r === 0, `Schräger Schuss prallt ab (${t2.bounces}×) und landet oben`);
+  bd.set(0, 5, { k: 2 });
+  const t3 = trace(bd, 0);
+  check(t3.r === 1 && (t3.c === 4 || t3.c === 5), `Schuss dockt unter einer Kugel an (${t3.r},${t3.c})`);
+}
+
+// 3) Drei gleiche platzen, schwebende fallen
+{
+  const g = new Game({ mode: "adv", seed: 1, level: 1 });
+  g.b = new Board();
+  g.b.set(0, 3, { k: 0 }); g.b.set(0, 4, { k: 0 }); g.b.set(0, 6, { k: 1 });
+  g.b.set(1, 3, { k: 2 }); g.b.set(2, 3, { k: 2 });
+  // (0,5) ist leer, Schuss gerade nach oben ⇒ (0,5) mit Farbe 0 ⇒ Gruppe (0,3),(0,4),(0,5); (1,3) und (2,3) hängen dann frei
+  g.cur = { k: 0 };
+  g.fire(0); while (g.shot) g.step();
+  const ev = g.events.find(e => e.e === "pop");
+  check(ev && ev.removed.length === 3, `Drei gleiche platzen (${ev && ev.removed.length})`);
+  check(ev && ev.fallen.length === 2, `Zwei hängende Kugeln fallen herunter (${ev && ev.fallen.length})`);
+  check(g.b.count() === 1 && g.score > 0, `Rest: ${g.b.count()} Kugel, Punkte ${g.score}`);
+}
+
+// 4) Eiskugel braucht zwei Treffer
+{
+  const g = new Game({ mode: "adv", seed: 2, level: 1 });
+  g.b = new Board();
+  g.b.set(0, 0, { k: 3 }); g.b.set(0, 4, { k: 1, ice: 1 }); g.b.set(0, 6, { k: 1 });
+  g.cur = { k: 1 }; g.fire(0); while (g.shot) g.step();
+  check(g.b.get(0, 4) && g.b.get(0, 4).ice === 0, "Eis bricht beim ersten Treffer, Kugel bleibt");
+}
+
+// 5) Spezialkugeln
+{
+  const g = new Game({ mode: "adv", seed: 3, level: 1 });
+  g.b = new Board(); for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) g.b.set(r, c, { k: (r + c) % 4 });
+  const before = g.b.count();
+  g.cur = { s: "bomb" }; g.fire(0); while (g.shot) g.step();
+  check(before - g.b.count() >= 10, `Bombe sprengt viele Kugeln (${before - g.b.count()})`);
+
+  const h = new Game({ mode: "adv", seed: 4, level: 1 });
+  h.b = new Board(); for (let r = 0; r < 3; r++) for (let c = 0; c < 10; c++) h.b.set(r, c, { k: (r * 3 + c) % 4 });
+  h.cur = { s: "bolt" }; h.fire(0); while (h.shot) h.step();
+  const ev = h.events.find(e => e.e === "bolt");
+  check(ev && (h.b.rows[2] || []).every(v => !v), "Blitz räumt die getroffene Reihe ab");
+
+  const q = new Game({ mode: "adv", seed: 5, level: 1 });
+  q.b = new Board(); q.b.set(0, 4, { k: 2 }); q.b.set(0, 6, { k: 2 }); q.b.set(0, 0, { k: 1 });
+  q.cur = { s: "rainbow" }; q.fire(0); while (q.shot) q.step();
+  check(!q.b.get(0, 4) && !q.b.get(0, 6), "Regenbogen nimmt die passende Farbe an und lässt sie platzen");
+}
+
+// 6) Determinismus und Lösbarkeit: der Computer spielt Level 1–30
+function play(mode, opts, maxShots = 400) {
+  const g = new Game({ mode, ...opts }), bot = new Bot(opts.seed + 99, 1);
+  let guard = 0;
+  while (!g.over && g.shots < maxShots && guard++ < 400000) {
+    if (!g.shot) { const m = bot.think(g); if (m.swap) g.swap(); g.fire(m.a); }
+    g.step();
+  }
+  return g;
+}
+{
+  const x = play("adv", { seed: 1005, level: 5 }), y = play("adv", { seed: 1005, level: 5 });
+  check(x.score === y.score && x.shots === y.shots && x.won === y.won, `Gleicher Seed ⇒ gleicher Ablauf (Punkte ${x.score}, Schüsse ${x.shots})`);
+}
+{
+  let won = 0; const stars = [0, 0, 0, 0]; const rows = [];
+  for (let L = 1; L <= 30; L++) {
+    const g = play("adv", { seed: 1000 + L, level: L });
+    if (g.won) won++; stars[g.stars()]++;
+    rows.push(`L${L}:${g.won ? "✓" : "✗"}${g.stars()}★ ${g.shots}S ${(g.score / g.n0).toFixed(0)}P/K`);
+  }
+  console.log("     " + rows.join("  "));
+  check(won >= 26, `Computer schafft ${won} von 30 Leveln (Ziel ≥ 26)`);
+  check(stars[3] >= 3 && stars[3] <= 24, `Sterne verteilt: 0★ ${stars[0]}, 1★ ${stars[1]}, 2★ ${stars[2]}, 3★ ${stars[3]}`);
+}
+{
+  const g = play("endless", { seed: 77 }, 300);
+  check(g.shots >= 60, `Endlos: Computer hält ${g.shots} Schüsse durch, ${g.score} Punkte, ${g.t.toFixed(0)} s`);
+  const d = play("daily", { seed: 20261207 });
+  check(d.over && d.shots <= 40, `Tages-Rätsel endet nach höchstens 40 Schüssen (${d.shots}, ${d.won ? "geschafft" : "nicht geschafft"}, ${d.score} Punkte)`);
+}
+
+// 7) Duell: Angriff erzeugt Müll beim Gegner
+{
+  const g = new Game({ mode: "duel", seed: 9 });
+  const before = g.b.rows.length;
+  g.addGarbage(4); g.cur = { k: g.b.colorsLeft()[0] }; g.fire(0); while (g.shot) g.step();
+  let grey = 0; g.b.each(v => { if (v.k === GARB) grey++; });
+  check(grey >= 1 && g.events.some(e => e.e === "garbage"), `Müllreihe kommt an (${grey} graue Kugeln)`);
+  const m = g.mini();
+  check(Array.isArray(m.rows) && m.rows.every(s => typeof s === "string"), "Momentaufnahme für den Gegner ist klein und lesbar");
+  let atk = 0;
+  for (let s = 0; s < 5; s++) { const d = play("duel", { seed: 300 + s }, 60); atk += d.events.filter(e => e.e === "atk").length; }
+  check(atk >= 5, `Computer löst im Duell Angriffe aus (${atk} in 5 Partien)`);
+}
+
+console.log(failed ? `\n${failed} Prüfung(en) fehlgeschlagen` : "\nAlle Prüfungen bestanden");
+process.exit(failed ? 1 : 0);
