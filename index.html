@@ -269,6 +269,9 @@ const CHARGE_MAX = 40;              // so viele Kugeln abräumen ⇒ nächste Ku
 const GARB = -1;                    // graue Müllkugel (Duell)
 const NCOLORS = 6;
 const SPECIALS = ["bomb", "bolt", "rainbow", "farbbombe"];
+// Sterne-Schwellen in Punkten pro Startkugel. Gemessen mit dem Mensch-Ersatz (Bot skill 0,2, Zielfehler 0,08):
+// Mittelwert ≈ 46, bestes Viertel ≈ 53 (sim.test.js). Für echte Menschen etwas großzügiger gewählt.
+const STAR2 = 38, STAR3 = 52;
 
 function mulberry32(a) {
   return function () {
@@ -392,15 +395,15 @@ const SHAPES = [
 ];
 function levelParams(L) {
   return {
-    colors: L <= 3 ? 3 : L <= 8 ? 4 : L <= 15 ? 5 : 6,
+    colors: L <= 5 ? 3 : L <= 12 ? 4 : L <= 22 ? 5 : 6,
     rows: 4 + Math.min(Math.floor(L / 2), 6),
-    ice: L >= 5 ? Math.min(0.04 + L * 0.004, 0.14) : 0,
+    ice: L >= 7 ? Math.min(0.03 + L * 0.004, 0.14) : 0,
     coin: 0.04,
     shape: L <= 2 ? 0 : L % SHAPES.length,
     stone: L >= 8 ? Math.min(0.015 + (L - 8) * 0.002, 0.06) : 0,
     chain: L >= 12 ? Math.min(0.02 + (L - 12) * 0.002, 0.06) : 0,
     boss: L % 10 === 0 ? 3 : 0,
-    missLimit: L <= 5 ? 8 : L <= 14 ? 7 : L <= 24 ? 6 : 5,
+    missLimit: L <= 3 ? 10 : L <= 6 ? 8 : L <= 14 ? 7 : L <= 24 ? 6 : L <= 34 ? 5 : 4,
   };
 }
 function fillBoard(b, rng, p) {
@@ -598,8 +601,8 @@ class Game {
     if (this.b.bottom() > LOSE_Y) { this.over = true; this.won = false; this.events.push({ e: "lose" }); return true; }
     return false;
   }
-  /** Sterne im Abenteuer: 1 = geschafft, 2 und 3 nach Punkten im Verhältnis zur Kugelzahl. */
-  stars() { if (!this.won) return 0; return 1 + (this.score >= this.n0 * 30 ? 1 : 0) + (this.score >= this.n0 * 45 ? 1 : 0); }
+  /** Sterne im Abenteuer: 1 = geschafft, 2 und 3 nach Punkten im Verhältnis zur Kugelzahl (STAR2, STAR3). */
+  stars() { if (!this.won) return 0; return 1 + (this.score >= this.n0 * STAR2 ? 1 : 0) + (this.score >= this.n0 * STAR3 ? 1 : 0); }
   /** Verkleinerte Momentaufnahme fürs Duell: eine Zeichenkette pro Reihe. */
   mini() {
     const rows = this.b.rows.slice(0, 18).map((row, r) => row.slice(0, this.b.ncols(r)).map(v => (v ? (v.k < 0 ? "g" : String(v.k)) : ".")).join(""));
@@ -765,8 +768,10 @@ const state = {
   skins: store.get("skins", { own: ["glanz", "silber"], ball: "glanz", cannon: "silber" }),
   sound: store.get("sound", true),
   duelWins: store.get("duelWins", 0),
+  fails: store.get("fails", {}),                // Level → Niederlagen in Folge
+  gift: store.get("gift", 0),                   // Level mit geschenkter Zielhilfe (0 = keins)
 };
-const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins"]) store.set(k, state[k]); };
+const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift"]) store.set(k, state[k]); };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /* ================================================================
@@ -1321,6 +1326,7 @@ function renderPreBoosts() {
 $("preStart").onclick = () => {
   const use = {};
   for (const bo of BOOSTERS) if (pre.use[bo.id] && state.boost[bo.id] > 0) { state.boost[bo.id]--; use[bo.id] = true; }
+  if (pre.mode === "adv" && state.gift === pre.level) { use.aim = true; state.gift = 0; state.fails[pre.level] = 0; showToast("🎁 Lange Zielhilfe geschenkt"); }
   saveState();
   startGame(pre.mode, pre.level, use);
 };
@@ -1355,10 +1361,14 @@ function finishSolo() {
       if (g.level >= state.level) state.level = g.level + 1;
       title = `<span class="win">Level ${g.level} geschafft!</span>`; starsTxt = starsHtml(st);
       main = ["Weiter: Level " + (g.level + 1), () => openPre("adv", g.level + 1)];
-      note = st < 3 ? `Für ${st + 1} Sterne: ${(g.n0 * (st === 1 ? 30 : 45)).toLocaleString("de-DE")} Punkte` : "Volle Sterne!";
+      note = st < 3 ? `Für ${st + 1} Sterne: ${(g.n0 * (st === 1 ? STAR2 : STAR3)).toLocaleString("de-DE")} Punkte` : "Volle Sterne!";
+      delete state.fails[g.level];
     } else {
       title = `<span class="lose">Die Kugeln sind unten angekommen</span>`;
       main = ["Nochmal", () => openPre("adv", g.level)];
+      // Hilfe bei Frust: nach 2 Niederlagen im selben Level gibt es einmal die lange Zielhilfe geschenkt
+      state.fails[g.level] = (state.fails[g.level] || 0) + 1;
+      if (state.fails[g.level] >= 2 && state.gift !== g.level) { state.gift = g.level; note = "🎁 Beim nächsten Versuch bekommst du die lange Zielhilfe geschenkt."; }
     }
     alt = ["Level-Übersicht", openLevels];
   } else if (app.mode === "endless") {

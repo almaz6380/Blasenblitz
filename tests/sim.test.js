@@ -9,7 +9,7 @@ if (a < 0 || b < 0) throw new Error("SIM-Marker in index.html nicht gefunden");
 const code = html.slice(a, b);
 const bare = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 if (/Math\.random|Date\b|document\.|window\./.test(bare)) throw new Error("SIM-Block darf kein Math.random, Date oder DOM nutzen");
-const S = new Function(code + ";return { Board, Game, Bot, trace, snapCell, levelParams, R, ROWH, W, COLS, LOSE_Y, DT, CHARGE_MAX, GARB };")();
+const S = new Function(code + ";return { Board, Game, Bot, trace, snapCell, levelParams, R, ROWH, W, COLS, LOSE_Y, DT, CHARGE_MAX, GARB, STAR2, STAR3 };")();
 const { Board, Game, Bot, trace, R, W, COLS, GARB } = S;
 
 let failed = 0;
@@ -156,6 +156,25 @@ function play(mode, opts, maxShots = 400) {
   check(g.shots >= 60, `Endlos: Computer hält ${g.shots} Schüsse durch, ${g.score} Punkte, ${g.t.toFixed(0)} s`);
   const d = play("daily", { seed: 20261207 });
   check(d.over && d.shots <= 40, `Tages-Rätsel endet nach höchstens 40 Schüssen (${d.shots}, ${d.won ? "geschafft" : "nicht geschafft"}, ${d.score} Punkte)`);
+}
+
+// 6b) Schwierigkeit: Mensch-Ersatz (wählt ungenau, zielt ±0,08 rad daneben) spielt Level 1–40 mit 6 Versuchen
+{
+  const SEEDS = 6, quote = {}, pk = [];
+  for (let L = 1; L <= 40; L++) {
+    for (let s = 0; s < SEEDS; s++) {
+      const g = new Game({ mode: "adv", seed: 1000 + L, level: L }), bot = new Bot(s * 7919 + L, 0.2, 0.08);
+      let guard = 0;
+      while (!g.over && g.shots < 200 && guard++ < 300000) { if (!g.shot) { const m = bot.think(g); if (m.swap) g.swap(); g.fire(m.a); } g.step(); }
+      const k = Math.ceil(L / 10); quote[k] = (quote[k] || 0) + (g.won ? 1 : 0);
+      if (g.won && L <= 30) pk.push(g.score / g.n0);
+    }
+  }
+  const pc = k => Math.round(100 * quote[k] / (10 * SEEDS));
+  pk.sort((x, y) => x - y);
+  console.log(`     Mensch-Ersatz gewinnt: L1–10 ${pc(1)} %, L11–20 ${pc(2)} %, L21–30 ${pc(3)} %, L31–40 ${pc(4)} %; Punkte/Kugel Mitte ${pk[pk.length >> 1].toFixed(0)}, bestes Viertel ab ${pk[(pk.length * 3) >> 2].toFixed(0)}`);
+  check(pc(1) >= 90 && pc(2) >= 70 && pc(3) >= 55, "Schwierigkeit steigt sanft (Ziele: ≥ 90 %, ≥ 70 %, ≥ 55 %)");
+  check(pc(4) < pc(1), "Späte Level sind schwerer als frühe");
 }
 
 // 7) Duell: Angriff erzeugt Müll beim Gegner
