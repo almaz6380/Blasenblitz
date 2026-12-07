@@ -124,6 +124,20 @@ fs.mkdirSync(shots, { recursive: true });
   const t0 = await tonZustand(); await page.click("#soundBtn"); const t1 = await tonZustand(); await page.click("#soundBtn"); const t2 = await tonZustand(); await page.click("#soundBtn"); const t3 = await tonZustand();
   check([t0, t1, t2, t3].join(" ") === "11 10 00 11", `Ton-Knopf schaltet reihum (${[t0, t1, t2, t3].join(" → ")})`);
 
+  // Belohnungen: Glücksrad einmal am Tag gratis, Sterne-Truhe, Abzeichen; Einstellungen
+  await page.click("#rewardBtn");
+  const vorRad = await page.evaluate(() => BL.Wallet.coins() + Object.values(BL.state.boost).reduce((a, b) => a + b, 0));
+  await page.click("#radBtn"); await page.waitForTimeout(3900);
+  const nachRad = await page.evaluate(() => BL.Wallet.coins() + Object.values(BL.state.boost).reduce((a, b) => a + b, 0));
+  check(nachRad > vorRad && await page.isDisabled("#radBtn"), `Glücksrad gibt etwas und ist danach für heute gesperrt (${await page.textContent("#radBtn")})`);
+  await shot("13-belohnungen");
+  check(await page.locator("#abzList .item").count() === 9, "Neun Abzeichen mit Fortschritt");
+  await page.locator("#rewardPanel [data-back]").click();
+  await page.click("#setBtn"); await page.fill("#nameInput", "Tester<>!"); await page.press("#nameInput", "Tab"); await page.check("#cbToggle");
+  check(await page.evaluate(() => BL.state.name === "Tester" && BL.state.cb), "Name wird gesäubert gespeichert, Farbenblind-Modus an");
+  await page.uncheck("#cbToggle");
+  await page.locator("#setPanel [data-back]").click();
+
   // Level-Karte: geschwungener Weg, aktuelles Level hervorgehoben, gesperrte mit Schloss
   await page.click("#advBtn"); await page.waitForTimeout(300);
   const karte = await page.evaluate(() => ({ n: document.querySelectorAll(".lv").length, cur: document.querySelector(".lv.cur").textContent.trim(), zu: document.querySelectorAll(".lv:disabled .zu").length, svg: !!document.querySelector("#levelGrid svg path") }));

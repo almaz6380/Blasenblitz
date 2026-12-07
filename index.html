@@ -61,6 +61,19 @@
   .wallet { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; }
   .coin { color: var(--accent); }
   .stars { font-size: 34px; text-align: center; letter-spacing: 6px; }
+  .gear { margin-left: 6px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.08); font-size: 18px; padding: 0; flex: none; }
+  .gfx .gear { border: 0; background: url(grafik/knopf-rund.png) center / contain no-repeat; }
+  .wallet #mStreak { margin-left: auto; }
+  .radbox { position: relative; width: 230px; height: 230px; margin: 4px auto 2px; flex: none; }
+  .rad { width: 100%; height: 100%; border-radius: 50%; border: 6px solid #ffd34d; box-shadow: 0 0 0 3px #7a4d00, 0 8px 20px rgba(0,0,0,.4);
+    transition: transform 3.6s cubic-bezier(.17,.67,.12,1); position: relative; }
+  .rad span { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: flex; justify-content: center; }
+  .rad span b { position: absolute; top: -100px; transform: translateX(-50%); font-size: 19px; font-weight: 900; color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,.6); white-space: nowrap; }
+  .radzeiger { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); z-index: 2; font-size: 28px; color: #fff; text-shadow: 0 2px 4px #000; }
+  .balken { height: 10px; border-radius: 5px; background: rgba(0,0,0,.35); overflow: hidden; margin-top: 5px; }
+  .balken i { display: block; height: 100%; background: linear-gradient(90deg, #ff7ab8, #ffd34d); }
+  .schalter input { width: 24px; height: 24px; flex: none; accent-color: #ffd34d; }
+  .item.fertig { border-color: var(--accent); background: rgba(255,211,77,0.12); }
   .welt { display: flex; align-items: center; gap: 8px; }
   .welt .btn { width: 48px; flex: none; }
   .welt .title { flex: 1; line-height: 1.1; }
@@ -128,6 +141,8 @@
     border-image: url(grafik/fenster.png) 64 fill / 26px stretch; }
   .badge { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: 1em; background: #ff4d6d; color: #fff;
     font-size: .85em; line-height: 1.4em; text-align: center; vertical-align: .1em; }
+  #tasksBtn, #rewardBtn { position: relative; }
+  #tasksBtn .badge, #rewardBtn .badge { position: absolute; top: -6px; right: -2px; }
   #shopBtn { flex: none; width: auto; padding-left: 14px; padding-right: 14px; }
   #soundBtn { position: relative; }
   .musik { position: absolute; right: 2px; top: -2px; font-size: 15px; color: #ffd34d; text-shadow: 0 1px 2px #000; }
@@ -145,13 +160,16 @@
 
   <!-- Hauptmenü -->
   <div class="panel" id="menuPanel">
-    <div class="wallet"><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span></div>
+    <div class="wallet"><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span><button class="gear" id="setBtn" aria-label="Einstellungen">⚙️</button></div>
     <button class="btn" id="advBtn">🗺️ Abenteuer</button>
     <div class="row">
       <button class="btn alt" id="endlessBtn">♾️ Endlos</button>
       <button class="btn pink" id="dailyBtn">📅 Täglich</button>
     </div>
-    <button class="btn alt" id="duelBtn">👥 Duell</button>
+    <div class="row">
+      <button class="btn alt" id="duelBtn">👥 Duell</button>
+      <button class="btn pink" id="rewardBtn">🎁 Belohnungen</button>
+    </div>
     <div class="row">
       <button class="btn ghost" id="shopBtn">🛒 Shop</button>
       <button class="btn ghost" id="tasksBtn">✅ Aufgaben</button>
@@ -224,6 +242,31 @@
     </div>
     <div class="status" id="lobbyStatus"></div>
     <button class="btn ghost" id="lobbyBack">Zurück</button>
+  </div>
+
+  <!-- Belohnungen: Glücksrad, Sterne-Truhe, Abzeichen -->
+  <div class="panel tall hidden" id="rewardPanel">
+    <div class="wallet"><span class="title">🎁 Belohnungen</span><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="rCoins">0</span></span></div>
+    <div class="scroll">
+      <div class="label">Glücksrad · einmal am Tag gratis</div>
+      <div class="radbox"><div class="radzeiger">▼</div><div class="rad" id="rad"></div></div>
+      <button class="btn" id="radBtn">Drehen</button>
+      <div class="label">Sterne-Truhe</div>
+      <div class="item" id="truhe"></div>
+      <div class="label">Abzeichen</div>
+      <div id="abzList" style="display:flex;flex-direction:column;gap:7px"></div>
+    </div>
+    <button class="btn ghost" data-back>Zurück</button>
+  </div>
+
+  <!-- Einstellungen -->
+  <div class="panel hidden" id="setPanel">
+    <div class="title">⚙️ Einstellungen</div>
+    <div class="label">Dein Name (für Rangliste und Duell)</div>
+    <input class="code" id="nameInput" maxlength="16" autocomplete="nickname" placeholder="Name eingeben">
+    <label class="item schalter"><span class="tx"><b>Farbenblind-Modus</b><span>Jede Farbe bekommt ein eigenes Zeichen</span></span><input type="checkbox" id="cbToggle"></label>
+    <label class="item schalter"><span class="tx"><b>Vibration</b><span>Nur auf Android-Handys</span></span><input type="checkbox" id="vibToggle"></label>
+    <button class="btn ghost" data-back>Zurück</button>
   </div>
 
   <!-- Hilfe -->
@@ -824,8 +867,16 @@ const state = {
   duelWins: store.get("duelWins", 0),
   fails: store.get("fails", {}),                // Level → Niederlagen in Folge
   gift: store.get("gift", 0),                   // Level mit geschenkter Zielhilfe (0 = keins)
+  name: store.get("name", ""),                  // Spielername für Rangliste und Duell
+  cb: store.get("cb", false),                   // Farbenblind-Modus: Zeichen auf den Kugeln
+  vib: store.get("vib", true),                  // Vibration
+  rad: store.get("rad", ""),                    // Tag des letzten Gratis-Drehs am Glücksrad
+  radExtra: store.get("radExtra", 0),           // zusätzliche Drehs (z. B. durch Werbung)
+  truhen: store.get("truhen", 0),               // geöffnete Sterne-Truhen
+  abz: store.get("abz", {}),                    // Abzeichen → abgeholte Stufen
+  stats: store.get("stats", { pop: 0, fall: 0, boss: 0, combo: 0, duel: 0, daily: 0 }),
 };
-const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut"]) store.set(k, state[k]); };
+const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut", "name", "cb", "vib", "rad", "radExtra", "truhen", "abz", "stats"]) store.set(k, state[k]); };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /* ================================================================
@@ -924,7 +975,7 @@ function ballSprite(v, skin) {
     gloss(g, "#7d7690", "#c9c2d8", "#3b3548");
     g.strokeStyle = "rgba(30,24,44,0.75)"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-12, -14); g.lineTo(-2, -2); g.lineTo(-8, 8); g.moveTo(-2, -2); g.lineTo(10, 4); g.lineTo(14, 14); g.stroke();
   });
-  return sprite(`${skin}:${v.k}:${v.ice ? 1 : 0}:${v.coin ? 1 : 0}:${v.chain ? 1 : 0}:${v.boss || 0}`, g => {
+  return sprite(`${skin}:${v.k}:${v.ice ? 1 : 0}:${v.coin ? 1 : 0}:${v.chain ? 1 : 0}:${v.boss || 0}:${state.cb ? 1 : 0}`, g => {
     if (skin === "glanz" && IMG["kugel-" + v.k]) g.drawImage(IMG["kugel-" + v.k], -R, -R, 2 * R, 2 * R);
     else drawBallArt(g, v.k, skin);
     if (v.coin) {
@@ -938,9 +989,22 @@ function ballSprite(v, skin) {
       for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; g.moveTo(Math.cos(a) * 6, Math.sin(a) * 6); g.lineTo(Math.cos(a) * 20, Math.sin(a) * 20); }
       g.stroke();
     }
+    if (state.cb && !v.coin && !v.boss) drawFarbZeichen(g, v.k);
     if (v.chain) drawChain(g);
     if (v.boss > 0) drawCrown(g, v.boss);
   });
+}
+/** Farbenblind-Modus: jede Farbe ein eigenes Zeichen (Kreis, Dreieck, Quadrat, Raute, Stern, Kreuz). */
+function drawFarbZeichen(g, k) {
+  g.save(); g.fillStyle = "rgba(255,255,255,0.92)"; g.strokeStyle = "rgba(20,10,40,0.85)"; g.lineWidth = 2.5; g.beginPath();
+  const s = 11;
+  if (k === 0) g.arc(0, 0, s * 0.85, 0, 7);
+  else if (k === 1) { g.moveTo(0, -s); g.lineTo(s, s * 0.8); g.lineTo(-s, s * 0.8); g.closePath(); }
+  else if (k === 2) g.rect(-s * 0.8, -s * 0.8, s * 1.6, s * 1.6);
+  else if (k === 3) { g.moveTo(0, -s * 1.1); g.lineTo(s * 0.9, 0); g.lineTo(0, s * 1.1); g.lineTo(-s * 0.9, 0); g.closePath(); }
+  else if (k === 4) for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? s * 0.45 : s * 1.1; g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
+  else { const w = s * 0.38; g.moveTo(-w, -s); g.lineTo(w, -s); g.lineTo(w, -w); g.lineTo(s, -w); g.lineTo(s, w); g.lineTo(w, w); g.lineTo(w, s); g.lineTo(-w, s); g.lineTo(-w, w); g.lineTo(-s, w); g.lineTo(-s, -w); g.lineTo(-w, -w); g.closePath(); }
+  g.stroke(); g.fill(); g.restore();
 }
 /** Kettenglieder als Ring um die Kugel. */
 function drawChain(g) {
@@ -1037,7 +1101,7 @@ function blopp(f, delay = 0, vol = 0.11) {
   }
 }
 /** Vibration (nur Android; das iPhone kennt navigator.vibrate nicht). Folgt dem Ton-Schalter. */
-function buzz(p) { if (state.sound && navigator.vibrate) try { navigator.vibrate(p); } catch {} }
+function buzz(p) { if (state.sound && state.vib && navigator.vibrate) try { navigator.vibrate(p); } catch {} }
 
 /* Hintergrundmusik: ruhige Fünfton-Melodie mit Bass, selbst erzeugt, 4 Takte in Schleife. */
 const MUSIK = {
@@ -1410,7 +1474,7 @@ addEventListener("keyup", e => { app.keys[e.key] = false; });
 /* ================================================================
    Ablauf: Menü, Runden, Belohnungen
    ================================================================ */
-const PANELS = ["menuPanel", "levelPanel", "prePanel", "endPanel", "shopPanel", "tasksPanel", "lobbyPanel", "helpPanel"];
+const PANELS = ["menuPanel", "levelPanel", "prePanel", "endPanel", "shopPanel", "tasksPanel", "lobbyPanel", "helpPanel", "rewardPanel", "setPanel"];
 let toastTimer = 0;
 function showToast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.opacity = 0), 1800); }
 function showPanel(id) { for (const p of PANELS) $(p).classList.toggle("hidden", p !== id); }
@@ -1431,8 +1495,10 @@ function refreshMenu() {
   $("soundBtn").innerHTML = (IMG["symbol-ton"] ? `<img class="ico${state.sound ? "" : " off"}" src="grafik/symbol-ton.png" alt="">` : state.sound ? "🔊" : "🔇") + note;
   $("soundBtn").setAttribute("aria-label", state.sound ? (state.music ? "Ton und Musik an" : "Nur Ton an") : "Ton aus");
   $("helpBtn").innerHTML = ico("symbol-hilfe", "❓");
+  const rw = belohnungenOffen();
+  $("rewardBtn").innerHTML = "🎁 Belohnungen" + (rw ? ` <b class="badge">${rw}</b>` : "");
 }
-Wallet.onChange(() => { $("mCoins").textContent = Wallet.coins(); $("sCoins").textContent = Wallet.coins(); $("tCoins").textContent = Wallet.coins(); });
+Wallet.onChange(() => { $("mCoins").textContent = Wallet.coins(); $("sCoins").textContent = Wallet.coins(); $("tCoins").textContent = Wallet.coins(); $("rCoins").textContent = Wallet.coins(); });
 const levelCap = () => MAX_LEVEL;
 
 function toMenu(msg) {
@@ -1642,9 +1708,108 @@ async function shareDaily() {
   try { await navigator.clipboard.writeText(msg); showToast("Ergebnis kopiert"); } catch { showToast("Teilen nicht möglich"); }
 }
 function trackTasks(g, won) {
+  const st = state.stats; st.pop += g.popped; st.fall += g.fallen; st.combo = Math.max(st.combo, g.bestStreak);
+  if (won && app.mode === "adv" && g.p.boss) st.boss++;
+  if (app.mode === "daily") st.daily++;
   Wallet.progress("pop", g.popped); Wallet.progress("fall", g.fallen); Wallet.progress("combo", g.bestStreak);
   Wallet.progress("special", g.specialsUsed); Wallet.progress("play", 1); if (won) Wallet.progress("win", 1);
 }
+
+/* Belohnungen: Glücksrad (1× am Tag gratis), Sterne-Truhe (alle 30 Sterne), Abzeichen in drei Stufen */
+const RAD = [
+  { t: "20", coins: 20, w: 22, f: "#ff4d6d" }, { t: "💣", boost: "bomb", w: 10, f: "#3da5ff" },
+  { t: "50", coins: 50, w: 16, f: "#ff9f1c" }, { t: "🌈", boost: "rainbow", w: 10, f: "#b065ff" },
+  { t: "100", coins: 100, w: 8, f: "#3ddc84" }, { t: "🎯", boost: "aim", w: 12, f: "#ff7ab8" },
+  { t: "30", coins: 30, w: 18, f: "#2f7bff" }, { t: "250", coins: 250, w: 4, f: "#e6a800" },
+];
+const TRUHE_STERNE = 30;
+const ABZEICHEN = [
+  { id: "pop", icon: "💥", name: "Kugel-Knacker", txt: "Kugeln platzen lassen", wert: () => state.stats.pop, stufen: [500, 5000, 50000] },
+  { id: "fall", icon: "🌠", name: "Fallmeister", txt: "Kugeln fallen lassen", wert: () => state.stats.fall, stufen: [300, 3000, 30000] },
+  { id: "boss", icon: "👑", name: "Boss-Jäger", txt: "Boss-Level schaffen", wert: () => state.stats.boss, stufen: [1, 10, 50] },
+  { id: "sterne", icon: "⭐", name: "Sternensammler", txt: "Sterne sammeln", wert: () => sterneGesamt(), stufen: [30, 300, 2000] },
+  { id: "welt", icon: "🌍", name: "Weltenbummler", txt: "Welten abschließen", wert: () => Math.floor((Math.min(state.level, MAX_LEVEL + 1) - 1) / WELT_GROESSE), stufen: [1, 5, 10] },
+  { id: "combo", icon: "🔥", name: "Combo-König", txt: "Treffer in Folge", wert: () => state.stats.combo, stufen: [5, 8, 12] },
+  { id: "duell", icon: "👥", name: "Duellant", txt: "Duelle gewinnen", wert: () => state.stats.duel, stufen: [1, 10, 50] },
+  { id: "endlos", icon: "♾️", name: "Dauerläufer", txt: "Punkte im Endlos-Modus", wert: () => state.best, stufen: [5000, 25000, 100000] },
+  { id: "daily", icon: "📅", name: "Rätselfreund", txt: "Tages-Rätsel spielen", wert: () => state.stats.daily, stufen: [3, 30, 100] },
+];
+const ABZ_LOHN = [50, 150, 500];
+const sterneGesamt = () => Object.values(state.stars).reduce((a, b) => a + b, 0);
+const radFrei = () => state.rad !== todayStr() || state.radExtra > 0;
+const truhenOffen = () => Math.max(0, Math.floor(sterneGesamt() / TRUHE_STERNE) - state.truhen);
+const abzBereit = a => { const st = state.abz[a.id] || 0; return st < 3 && a.wert() >= a.stufen[st]; };
+function belohnungenOffen() { return (radFrei() ? 1 : 0) + truhenOffen() + ABZEICHEN.filter(abzBereit).length; }
+let radRot = 0, radLaeuft = false;
+function openRewards() {
+  const rad = $("rad");
+  if (!rad.dataset.fertig) { // Rad einmal aufbauen: Farbfelder als conic-gradient, Beschriftung gedreht
+    rad.style.background = `conic-gradient(${RAD.map((r, i) => `${r.f} ${i * 45}deg ${(i + 1) * 45}deg`).join(", ")})`;
+    rad.innerHTML = RAD.map((r, i) => `<span style="transform:rotate(${i * 45 + 22.5}deg)"><b>${r.t}</b></span>`).join("");
+    rad.dataset.fertig = 1;
+  }
+  renderRewards(); showPanel("rewardPanel");
+}
+function renderRewards() {
+  $("rCoins").textContent = Wallet.coins();
+  const frei = state.rad !== todayStr();
+  $("radBtn").disabled = radLaeuft || !radFrei();
+  $("radBtn").textContent = frei ? "Gratis drehen" : state.radExtra > 0 ? `Nochmal drehen (${state.radExtra}×)` : "Morgen wieder gratis";
+  const tot = sterneGesamt(), offen = truhenOffen(), rest = TRUHE_STERNE - tot % TRUHE_STERNE;
+  $("truhe").className = "item" + (offen ? " fertig" : "");
+  $("truhe").innerHTML = `<div class="ic">${offen ? "🎁" : "🧰"}</div><div class="tx"><b>${offen ? `${offen} Truhe${offen > 1 ? "n" : ""} bereit!` : `Noch ${rest} Sterne`}</b><span>Alle ${TRUHE_STERNE} Sterne eine Truhe mit Münzen und Booster</span><div class="balken"><i style="width:${offen ? 100 : 100 * (tot % TRUHE_STERNE) / TRUHE_STERNE}%"></i></div></div>`
+    + (offen ? `<button class="btn small" id="truheBtn">Öffnen</button>` : "");
+  if (offen) $("truheBtn").onclick = oeffneTruhe;
+  const list = $("abzList"); list.innerHTML = "";
+  for (const a of ABZEICHEN) {
+    const st = state.abz[a.id] || 0, ziel = a.stufen[Math.min(st, 2)], w = a.wert(), bereit = abzBereit(a);
+    const el = document.createElement("div"); el.className = "item" + (bereit ? " fertig" : "");
+    el.innerHTML = `<div class="ic">${a.icon}</div><div class="tx"><b>${a.name} ${"★".repeat(st)}${"☆".repeat(3 - st)}</b><span>${st >= 3 ? "Alle Stufen geschafft" : `${a.txt}: ${Math.min(w, ziel).toLocaleString("de-DE")} / ${ziel.toLocaleString("de-DE")}`}</span>${st < 3 ? `<div class="balken"><i style="width:${Math.min(100, 100 * w / ziel)}%"></i></div>` : ""}</div>`;
+    if (bereit) { const b = document.createElement("button"); b.className = "btn small"; b.innerHTML = `+${ABZ_LOHN[st]} ${coinIco()}`; b.onclick = () => holeAbzeichen(a); el.appendChild(b); }
+    list.appendChild(el);
+  }
+}
+function belohnungKlang() { tone(880, 0.1, "square", 0.05); tone(1320, 0.14, "square", 0.05, 0, 0.09); tone(1760, 0.18, "sine", 0.05, 0, 0.18); }
+function dreheRad() {
+  if (radLaeuft || !radFrei()) return;
+  if (state.rad !== todayStr()) state.rad = todayStr(); else state.radExtra--;
+  saveState();
+  const summe = RAD.reduce((a, r) => a + r.w, 0); let x = Math.random() * summe, i = 0;
+  while (x >= RAD[i].w) { x -= RAD[i].w; i++; }
+  radRot += 360 * 5 + ((360 - (i * 45 + 22.5) - radRot) % 360 + 360) % 360;
+  radLaeuft = true; $("rad").style.transform = `rotate(${radRot}deg)`; renderRewards();
+  tone(660, 0.05, "square", 0.03);
+  setTimeout(() => {
+    radLaeuft = false; const r = RAD[i];
+    if (r.coins) { Wallet.add(r.coins, "Glücksrad"); showToast(`🎡 +${r.coins} Münzen`); }
+    else { state.boost[r.boost] = (state.boost[r.boost] || 0) + 1; saveState(); showToast(`🎡 Booster: ${BOOSTERS.find(b => b.id === r.boost).name}`); }
+    belohnungKlang(); renderRewards();
+  }, 3700);
+}
+function oeffneTruhe() {
+  if (!truhenOffen()) return;
+  const n = state.truhen++, coins = 60 + 20 * Math.min(n, 10), bo = BOOSTERS[Math.floor(Math.random() * BOOSTERS.length)];
+  state.boost[bo.id] = (state.boost[bo.id] || 0) + 1; saveState();
+  Wallet.add(coins, "Sterne-Truhe"); belohnungKlang();
+  showToast(`🎁 +${coins} Münzen und ${bo.name}`); renderRewards();
+}
+function holeAbzeichen(a) {
+  if (!abzBereit(a)) return;
+  const st = state.abz[a.id] || 0; state.abz[a.id] = st + 1; saveState();
+  Wallet.add(ABZ_LOHN[st], "Abzeichen"); belohnungKlang();
+  showToast(`${a.icon} ${a.name} Stufe ${st + 1}: +${ABZ_LOHN[st]} Münzen`); renderRewards();
+}
+$("radBtn").onclick = () => { initAudio(); dreheRad(); };
+
+/* Einstellungen */
+function openSettings() {
+  $("nameInput").value = state.name; $("cbToggle").checked = state.cb; $("vibToggle").checked = state.vib;
+  showPanel("setPanel");
+}
+const saubererName = n => String(n || "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
+$("nameInput").onchange = () => { state.name = saubererName($("nameInput").value); $("nameInput").value = state.name; saveState(); };
+$("cbToggle").onchange = () => { state.cb = $("cbToggle").checked; sprites.clear(); saveState(); };
+$("vibToggle").onchange = () => { state.vib = $("vibToggle").checked; saveState(); if (state.vib) buzz(30); };
 
 /* Shop */
 function miniBall(v) { const c = document.createElement("canvas"); c.width = c.height = 80; const g = c.getContext("2d"); g.drawImage(ballSprite(v, v.skin), 0, 0, 80, 80); return c; }
@@ -1876,7 +2041,7 @@ function finishDuel(won) {
   app.endShown = true; $("quitBtn").classList.add("hidden");
   const bot = !!(app.net && app.net.bot), coins = bot ? (won ? 20 : 5) : won ? 40 : 10;
   Wallet.add(coins, bot ? "Duell gegen Computer" : "Duell");
-  if (won) { Wallet.progress("win", 1); if (!bot) state.duelWins++; saveState(); }
+  if (won) { Wallet.progress("win", 1); if (!bot) state.duelWins++; state.stats.duel++; saveState(); }
   const d = app.duel, me = app.role === "host" ? 0 : 1;
   d.banner = "";
   const gegner = bot ? "Der Computer" : "Dein Freund";
@@ -1955,6 +2120,8 @@ function frame(now) {
    Knöpfe
    ================================================================ */
 $("advBtn").onclick = () => { initAudio(); openLevels(); };
+$("rewardBtn").onclick = () => { initAudio(); openRewards(); };
+$("setBtn").onclick = () => { initAudio(); openSettings(); };
 $("endlessBtn").onclick = () => { initAudio(); openPre("endless", 1); };
 $("dailyBtn").onclick = () => { initAudio(); startDaily(); };
 $("duelBtn").onclick = () => { initAudio(); openLobby(); };
