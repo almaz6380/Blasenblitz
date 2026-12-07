@@ -9,8 +9,7 @@ So geht's:
 - **Dateiname:** Die Datei, in der das Bild später im Spiel liegt, steht jeweils in Klammern.
 
 ## Stand
-- **1–17 eingebaut** (Stand 07.12.2026). Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
-- **18–20 neu, noch offen:** Farbbombe, Kette, Krone. Bis sie da sind, zeichnet das Spiel sie selbst.
+- **Alle 20 eingebaut** (Stand 07.12.2026). Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
 
 ## Teil 1 – Startbildschirm und Menü
 

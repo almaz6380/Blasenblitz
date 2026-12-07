@@ -799,12 +799,11 @@ const COLORS = [
 ];
 const sprites = new Map();
 /* Grafiken aus grafik/ (mit Gemini erzeugt, freigestellt mit werkzeug/freistellen.js).
-   Fehlt eine Datei oder lädt sie nicht, bleibt die gezeichnete Fassung bzw. das Emoji.
-   Vorbereitet, aber noch ohne Datei: "farbbombe", "kette", "krone" (Prompts 18–20). Erst eintragen, wenn die Datei da ist. */
+   Fehlt eine Datei oder lädt sie nicht, bleibt die gezeichnete Fassung bzw. das Emoji. */
 const GRAFIK = ["kugel-0", "kugel-1", "kugel-2", "kugel-3", "kugel-4", "kugel-5", "bombe",
   "symbol-abenteuer", "symbol-endlos", "symbol-taeglich", "symbol-duell", "symbol-shop", "symbol-aufgaben", "symbol-muenze", "symbol-stern", "symbol-ton", "symbol-hilfe",
   "logo", "start.jpg", "spiel.jpg", "fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund",
-  "blitz", "regenbogen", "stein", "kanone"];
+  "blitz", "regenbogen", "stein", "kanone", "farbbombe", "kette", "krone"];
 const grafikDatei = n => `grafik/${n.includes(".") ? n : n + ".png"}`;
 const IMG = {};
 for (const n of GRAFIK) { const im = new Image(); im.onload = () => { IMG[n.split(".")[0]] = im; onGrafik(); }; im.src = grafikDatei(n); }

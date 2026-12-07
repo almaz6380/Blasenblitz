@@ -74,9 +74,8 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
   - `spiel.jpg`: Hintergrund in allen Spielmodi.
   - `knopf-*`, `fenster`: über CSS `border-image` (9-Teilung, Enden bleiben rund). Erst wenn alle sechs geladen sind,
     bekommt `<html>` die Klasse `gfx`, sonst bleibt die alte Flach-Optik.
-  - Vorbereitet, aber noch ohne Datei (Prompts 18–20): `farbbombe` (ganze Kugel), `kette` (Ring über der Kugel),
-    `krone` (über der Boss-Kugel, die Treffer-Punkte zeichnet das Spiel weiter selbst). Erst in `GRAFIK` eintragen,
-    wenn die Datei da ist, sonst meldet der Browser einen Ladefehler und `ui.test.js` schlägt an.
+  - `farbbombe` (ganze Kugel), `kette` (Ring über der Kugel, Mitte durchsichtig), `krone` (über der Boss-Kugel, die
+    Treffer-Punkte zeichnet das Spiel weiter selbst).
 - **Neue Datei:** in `GRAFIK` und in `SHELL` von `sw.js` eintragen und `VERSION` hochzählen.
 
 ## Spielkern (SIM-Block)
@@ -187,8 +186,7 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 ## Nächste Schritte (nur nach Rückmeldung des Users)
 1. **Auf echten Handys testen:** Den User bitten, auf iPhone und Android zu spielen, das Duell mit zwei Handys zu
    testen und zu sagen, ob es zu leicht oder zu schwer ist.
-2. **Grafik 18–20** einbauen, sobald der User sie schickt.
-3. **Später, nur auf Anweisung:** handgebaute Level, Rangliste mit Fremden (braucht einen Server) oder Store-App.
+2. **Später, nur auf Anweisung:** handgebaute Level, Rangliste mit Fremden (braucht einen Server) oder Store-App.
 
 ## Arbeitsweise
 - **Vor jedem Commit:**
