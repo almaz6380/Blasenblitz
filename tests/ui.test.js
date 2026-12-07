@@ -47,6 +47,9 @@ fs.mkdirSync(shots, { recursive: true });
   await page.click("#advBtn");
   await page.click(".lv.cur");
   await page.click("#preStart");
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => BL.app.tut && BL.app.tut.step === 0), "Anleitung zeigt beim ersten Level das Zielen");
+  await shot("3a-anleitung");
   const box = await page.locator("#cv").boundingBox();
   const toPage = (x, y) => [box.x + x * box.width / 720, box.y + y * box.height / 1280];
   let n = 0;
@@ -115,6 +118,11 @@ fs.mkdirSync(shots, { recursive: true });
   const kept = await page.evaluate(() => ({ c: BL.Wallet.coins(), lv: BL.state.level, skin: BL.state.skins.ball, raw: !!localStorage.getItem("mz_wallet") }));
   check(kept.c === c0 && kept.lv === 2 && kept.skin === "gesicht" && kept.raw, `Nach Neuladen: ${kept.c} Münzen, Level ${kept.lv}, Design ${kept.skin}`);
   check(await page.evaluate(s => BL.app.g && true, seed1), "Vorführ-Spiel läuft im Menü");
+
+  // Ton-Knopf: Ton + Musik → nur Ton → aus → wieder alles
+  const tonZustand = () => page.evaluate(() => [BL.state.sound, BL.state.music].map(Number).join(""));
+  const t0 = await tonZustand(); await page.click("#soundBtn"); const t1 = await tonZustand(); await page.click("#soundBtn"); const t2 = await tonZustand(); await page.click("#soundBtn"); const t3 = await tonZustand();
+  check([t0, t1, t2, t3].join(" ") === "11 10 00 11", `Ton-Knopf schaltet reihum (${[t0, t1, t2, t3].join(" → ")})`);
 
   // Boss-Level: drei Kronen, Anzeige oben
   await page.evaluate(() => BL.startGame("adv", 10));

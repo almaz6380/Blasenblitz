@@ -114,6 +114,8 @@
   .badge { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: 1em; background: #ff4d6d; color: #fff;
     font-size: .85em; line-height: 1.4em; text-align: center; vertical-align: .1em; }
   #shopBtn { flex: none; width: auto; padding-left: 14px; padding-right: 14px; }
+  #soundBtn { position: relative; }
+  .musik { position: absolute; right: 2px; top: -2px; font-size: 15px; color: #ffd34d; text-shadow: 0 1px 2px #000; }
   .toast { position: absolute; top: 13%; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line);
     padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; transition: opacity .3s; pointer-events: none; opacity: 0; z-index: 5; }
   .quit { position: absolute; left: 10px; top: max(10px, env(safe-area-inset-top)); width: 38px; height: 38px; border-radius: 50%;
@@ -767,11 +769,13 @@ const state = {
   boost: store.get("boost", { bomb: 1, rainbow: 1, aim: 1 }),
   skins: store.get("skins", { own: ["glanz", "silber"], ball: "glanz", cannon: "silber" }),
   sound: store.get("sound", true),
+  music: store.get("music", true),               // leise Hintergrundmusik (nur wenn auch Ton an ist)
+  tut: store.get("tut", false),                  // Anleitung schon gesehen
   duelWins: store.get("duelWins", 0),
   fails: store.get("fails", {}),                // Level → Niederlagen in Folge
   gift: store.get("gift", 0),                   // Level mit geschenkter Zielhilfe (0 = keins)
 };
-const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift"]) store.set(k, state[k]); };
+const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut"]) store.set(k, state[k]); };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /* ================================================================
@@ -948,7 +952,11 @@ const stars = Array.from({ length: 70 }, (_, i) => { const r = mulberry32(i * 31
    Ton (WebAudio, ohne Dateien)
    ================================================================ */
 let ac = null;
-function initAudio() { if (!ac && state.sound) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (ac && ac.state === "suspended") ac.resume(); }
+function initAudio() {
+  if (!ac && state.sound) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+  if (ac && ac.state === "suspended") ac.resume();
+  if (typeof updateMusic === "function") updateMusic(app.mode === "menu");
+}
 function tone(f, d = 0.1, type = "sine", vol = 0.12, slide = 0, delay = 0) {
   if (!ac || !state.sound) return;
   const t = ac.currentTime + delay, o = ac.createOscillator(), gn = ac.createGain();
@@ -963,6 +971,54 @@ function noise(d = 0.3, vol = 0.25) {
   const src = ac.createBufferSource(), gn = ac.createGain(); src.buffer = buf; gn.gain.value = vol; src.connect(gn).connect(ac.destination); src.start();
 }
 const jingle = (notes, step = 0.09, type = "triangle") => notes.forEach((f, i) => tone(f, 0.16, type, 0.12, 0, i * step));
+/** Weiches „Blopp“ beim Platzen: Sinus mit schnellem Tonhöhen-Fall und leisem Oberton. */
+function blopp(f, delay = 0, vol = 0.11) {
+  if (!ac || !state.sound) return;
+  const t = ac.currentTime + delay;
+  for (const [m, v, type] of [[1, vol, "sine"], [2.01, vol * 0.25, "triangle"]]) {
+    const o = ac.createOscillator(), gn = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f * m * 1.25, t); o.frequency.exponentialRampToValueAtTime(f * m * 0.6, t + 0.09);
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(v, t + 0.008); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+    o.connect(gn).connect(ac.destination); o.start(t); o.stop(t + 0.15);
+  }
+}
+/** Vibration (nur Android; das iPhone kennt navigator.vibrate nicht). Folgt dem Ton-Schalter. */
+function buzz(p) { if (state.sound && navigator.vibrate) try { navigator.vibrate(p); } catch {} }
+
+/* Hintergrundmusik: ruhige Fünfton-Melodie mit Bass, selbst erzeugt, 4 Takte in Schleife. */
+const MUSIK = {
+  bpm: 92,
+  bass: [48, 45, 41, 43],          // C – a – F – G
+  mel: [76, -1, 79, -1, 81, 79, 76, -1, 74, -1, 76, -1, 72, -1, -1, -1, 72, -1, 74, 76, -1, 79, -1, 76, 74, -1, 72, -1, 74, -1, -1, -1],
+};
+let musicGain = null, musicTimer = 0, musicStep = 0, musicNext = 0;
+const midi = n => 440 * 2 ** ((n - 69) / 12);
+function musicNote(n, t, d, type, vol) {
+  const o = ac.createOscillator(), gn = ac.createGain();
+  o.type = type; o.frequency.value = midi(n);
+  gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + 0.03); gn.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(gn).connect(musicGain); o.start(t); o.stop(t + d + 0.05);
+}
+function musicTick() {
+  if (!ac || !musicGain) return;
+  const eighth = 60 / MUSIK.bpm / 2;
+  while (musicNext < ac.currentTime + 0.3) {
+    const i = musicStep % 32, bar = Math.floor(i / 8);
+    if (i % 4 === 0) musicNote(MUSIK.bass[bar] - (i % 8 ? 0 : 0), musicNext, eighth * 3.6, "triangle", 0.5);
+    const m = MUSIK.mel[i]; if (m > 0) musicNote(m, musicNext, eighth * 1.8, "sine", 0.28);
+    musicNext += eighth; musicStep++;
+  }
+}
+/** Musik an oder aus, je nach Einstellung; leiser, wenn gerade kein Spiel läuft. */
+function updateMusic(leise) {
+  const on = ac && state.sound && state.music;
+  if (on && !musicGain) {
+    musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
+    musicNext = ac.currentTime + 0.1; musicTimer = setInterval(musicTick, 100);
+  }
+  if (!on && musicGain) { clearInterval(musicTimer); const g = musicGain; musicGain = null; g.gain.setTargetAtTime(0, ac.currentTime, 0.1); setTimeout(() => g.disconnect(), 800); return; }
+  if (musicGain) musicGain.gain.setTargetAtTime(leise ? 0.045 : 0.07, ac.currentTime, 0.4);
+}
 
 /* ================================================================
    App-Zustand
@@ -985,24 +1041,32 @@ function newDemo() { const s = (Math.random() * 4294967296) >>> 0; app.g = new G
 function burst(x, y, color, n = 8, sp = 260) {
   for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random() * 0.7); app.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.3, t: 0, c: color, r: 3 + Math.random() * 4 }); }
 }
+function ring(x, y) { app.parts.push({ ring: true, x, y, vx: 0, vy: 0, t: 0, life: 0.3 }); }
 function floatText(x, y, text, color = "#fff", size = 34) { app.texts.push({ x, y, text, color, size, t: 0, life: 1.1 }); }
 function fx(e) {
   const g = app.g, demo = app.mode === "menu";
   const vol = demo ? 0 : 1;
-  if (e.e === "fire") { if (vol) tone(300, 0.08, "triangle", 0.06, 250); }
+  if (e.e === "fire") { if (vol) tone(300, 0.08, "triangle", 0.06, 250); if (!demo) tutShot(); }
+  else if (e.e === "swap") { if (!demo && app.tut && app.tut.step === 2) tutDone(); }
   else if (e.e === "pop") {
-    for (const o of e.removed) burst(FX + o.x, FY + o.y, o.v.k >= 0 ? COLORS[o.v.k][0] : "#aaa", 7);
+    // Platzen als Welle: je weiter vom Einschlag, desto später
+    for (const o of e.removed) {
+      const delay = Math.hypot(o.x - e.x, o.y - e.y) / 1800;
+      app.parts.push({ pop: o.v, x: FX + o.x, y: FY + o.y, vx: 0, vy: 0, t: -delay, life: 0.2, c: o.v.k >= 0 ? COLORS[o.v.k][0] : "#aaa" });
+    }
+    ring(FX + e.x, FY + e.y);
+    if (!demo) buzz(e.removed.length + e.fallen.length >= 8 ? 30 : 12);
     for (const o of e.fallen) app.parts.push({ ball: o.v, x: FX + o.x, y: FY + o.y, vx: (Math.random() - 0.5) * 160, vy: -120 - Math.random() * 120, life: 1.6, t: 0 });
     if (!demo) {
-      e.removed.forEach((o, i) => i < 8 && tone(520 + e.streak * 50 + i * 40, 0.09, "sine", 0.09, 120, i * 0.03));
+      e.removed.forEach((o, i) => i < 8 && blopp(440 + e.streak * 45 + i * 35, Math.hypot(o.x - e.x, o.y - e.y) / 1800));
       if (e.fallen.length) tone(240, 0.25, "triangle", 0.08, -120, 0.12);
       floatText(FX + e.x, FY + e.y, "+" + e.pts, "#fff", e.pts >= 200 ? 44 : 34);
       if (e.streak >= 2) floatText(CW / 2, FY + 640, `Combo ×${e.mult.toFixed(1).replace(".0", "")}`, "#ffd34d", 48);
-      if (e.coins) { floatText(FX + e.x, FY + e.y - 40, `+${e.coins} 🪙`, "#ffd34d", 30); tone(1320, 0.12, "square", 0.04, 0, 0.1); }
+      if (e.coins) { floatText(FX + e.x, FY + e.y - 40, `+${e.coins} 🪙`, "#ffd34d", 30); tone(1320, 0.08, "square", 0.035, 0, 0.12); tone(1760, 0.16, "square", 0.035, 0, 0.2); }
     }
   }
-  else if (e.e === "bomb") { burst(FX + e.x, FY + e.y, "#ff9f1c", 30, 520); app.shake = 0.35; if (vol) noise(0.45, 0.35); }
-  else if (e.e === "bolt") { app.flash = 0.25; burst(FX + W / 2, FY + e.y, "#ffe14d", 24, 600); if (vol) { tone(900, 0.25, "sawtooth", 0.07, -700); noise(0.15, 0.15); } }
+  else if (e.e === "bomb") { burst(FX + e.x, FY + e.y, "#ff9f1c", 30, 520); app.shake = 0.35; if (vol) { noise(0.45, 0.35); buzz(45); } }
+  else if (e.e === "bolt") { app.flash = 0.25; burst(FX + W / 2, FY + e.y, "#ffe14d", 24, 600); if (vol) { tone(900, 0.25, "sawtooth", 0.07, -700); noise(0.15, 0.15); buzz(40); } }
   else if (e.e === "rainbow") { if (vol) jingle([660, 880, 1100], 0.05, "sine"); }
   else if (e.e === "farbbombe") { const c = e.k >= 0 ? COLORS[e.k][0] : "#fff"; app.flash = 0.15; burst(FX + e.x, FY + e.y, c, 30, 560); app.shake = 0.25; if (vol) { jingle([523, 784, 1046, 1568], 0.04, "sine"); noise(0.25, 0.15); } }
   else if (e.e === "unchain") { burst(FX + e.x, FY + e.y, "#d9d4e6", 10, 220); if (vol) { tone(1800, 0.05, "square", 0.05); tone(1200, 0.08, "square", 0.04, 0, 0.04); } }
@@ -1011,14 +1075,14 @@ function fx(e) {
     if (!demo) { floatText(FX + e.x, FY + e.y - 30, e.left ? `Krone −1` : "Krone geknackt!", "#ffd34d", 34); tone(e.left ? 330 : 660, 0.25, "square", 0.07, e.left ? -80 : 300); }
   }
   else if (e.e === "crack") { burst(FX + e.x, FY + e.y, "#d8f3ff", 6, 180); if (vol) tone(1500, 0.06, "square", 0.04); }
-  else if (e.e === "stick") { if (vol) tone(180, 0.05, "triangle", 0.07); }
-  else if (e.e === "charged") { if (!demo) { floatText(CW / 2, FY + SHOOT_Y - 110, "Spezialkugel bereit!", "#4dd8ff", 34); jingle([523, 659, 784, 1046], 0.06); } }
+  else if (e.e === "stick") { ring(FX + e.x, FY + e.y); if (vol) tone(180, 0.05, "triangle", 0.07); }
+  else if (e.e === "charged") { if (!demo) { floatText(CW / 2, FY + SHOOT_Y - 110, "Spezialkugel bereit!", "#4dd8ff", 34); jingle([523, 659, 784, 1046, 1318], 0.05, "sine"); buzz([15, 40, 15]); } }
   else if (e.e === "ceil") { app.shake = 0.25; if (vol) tone(120, 0.3, "sawtooth", 0.08, -40); if (!demo) floatText(CW / 2, FY + 500, "Die Decke sinkt!", "#ff5a6e", 40); }
   else if (e.e === "push") { if (vol) tone(150, 0.2, "triangle", 0.07, -40); }
   else if (e.e === "garbage") { app.shake = 0.2; if (!demo) { floatText(CW / 2, FY + 300, `+${e.n} graue Kugeln!`, "#c9c2d8", 38); tone(110, 0.3, "square", 0.06, -30); } }
   else if (e.e === "atk") { if (app.net) app.net.send({ k: "atk", n: e.n }); floatText(CW / 2, FY + 560, `Angriff ×${e.n}!`, "#ff7ab8", 40); if (vol) jingle([392, 523, 784], 0.05, "square"); }
   else if (e.e === "clear") { if (!demo) { floatText(CW / 2, FY + 420, e.boss ? "Boss besiegt!" : "Feld leer!", "#3ddc84", 56); jingle([523, 659, 784, 1046, 1318], 0.08); } }
-  else if (e.e === "lose" || e.e === "out") { if (vol) jingle([392, 330, 262, 196], 0.12, "sawtooth"); }
+  else if (e.e === "lose" || e.e === "out") { if (vol) { jingle([392, 330, 262, 196], 0.12, "sawtooth"); buzz([80, 60, 80]); } }
 }
 
 /* ================================================================
@@ -1190,7 +1254,9 @@ function render(t) {
   // Teilchen und fallende Kugeln
   if (!startBild) for (const p of app.parts) {
     const f = 1 - p.t / p.life;
-    if (p.ball) drawBall(p.ball, p.x, p.y, 1, Math.min(1, f * 2));
+    if (p.pop) { if (p.t < 0) drawBall(p.pop, p.x, p.y); else { const q = p.t / p.life; drawBall(p.pop, p.x, p.y, 1 + 0.45 * q, 1 - q); } }
+    else if (p.ring) { const q = p.t / p.life; ctx.globalAlpha = 1 - q; ctx.strokeStyle = "#fff"; ctx.lineWidth = 4 * (1 - q) + 1; ctx.beginPath(); ctx.arc(p.x, p.y, R * (0.8 + q * 0.9), 0, 7); ctx.stroke(); }
+    else if (p.ball) drawBall(p.ball, p.x, p.y, 1, Math.min(1, f * 2));
     else { ctx.globalAlpha = f; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * f + 1, 0, 7); ctx.fill(); }
   }
   ctx.globalAlpha = 1;
@@ -1198,7 +1264,7 @@ function render(t) {
   ctx.globalAlpha = 1;
   if (app.flash > 0) { ctx.fillStyle = `rgba(255,255,220,${app.flash * 1.6})`; ctx.fillRect(0, 0, CW, CH); }
   if (app.mode === "menu") drawMenuLogo(t);
-  else if (g) { drawHud(g); drawOverlay(t); }
+  else if (g) { drawHud(g); drawOverlay(t); drawTutorial(t); }
   ctx.restore();
 }
 
@@ -1262,13 +1328,16 @@ function refreshMenu() {
   $("shopBtn").innerHTML = ico("symbol-shop", "🛒") + " Shop";
   const open = Wallet.tasks().filter(t => t.prog >= t.n && !t.claimed).length + (Wallet.bonusOpen() ? 1 : 0);
   $("tasksBtn").innerHTML = ico("symbol-aufgaben", open ? "🎁" : "✅") + " Aufgaben" + (open ? ` <b class="badge">${open}</b>` : "");
-  $("soundBtn").innerHTML = IMG["symbol-ton"] ? `<img class="ico${state.sound ? "" : " off"}" src="grafik/symbol-ton.png" alt="">` : state.sound ? "🔊" : "🔇";
+  const note = state.sound && state.music ? `<span class="musik">♪</span>` : "";
+  $("soundBtn").innerHTML = (IMG["symbol-ton"] ? `<img class="ico${state.sound ? "" : " off"}" src="grafik/symbol-ton.png" alt="">` : state.sound ? "🔊" : "🔇") + note;
+  $("soundBtn").setAttribute("aria-label", state.sound ? (state.music ? "Ton und Musik an" : "Nur Ton an") : "Ton aus");
   $("helpBtn").innerHTML = ico("symbol-hilfe", "❓");
 }
 Wallet.onChange(() => { $("mCoins").textContent = Wallet.coins(); $("sCoins").textContent = Wallet.coins(); $("tCoins").textContent = Wallet.coins(); });
 const levelCap = () => Math.max(30, state.level);
 
 function toMenu(msg) {
+  if (typeof updateMusic === "function") updateMusic(true);
   if (app.net) { try { app.net.send({ k: "bye" }); app.net.close(); } catch {} app.net = null; }
   app.mode = "menu"; app.duel = null; app.endShown = false; app.aiming = false; app.hover = false;
   state.boostActive = null;
@@ -1335,10 +1404,48 @@ function begin() {
   initAudio();
   app.endShown = false; app.parts = []; app.texts = []; app.aiming = false; app.aim = -0.15;
   showPanel(null); $("quitBtn").classList.remove("hidden");
+  app.tut = null; updateMusic(false);
+}
+
+/* Anleitung beim allerersten Level: Hand zeigt das Zielen, danach der Hinweis zum Tauschen. */
+function tutShot() {
+  const tu = app.tut; if (!tu) return;
+  tu.shots++;
+  if (tu.step === 0) { tu.step = 1; tu.t = 0; }
+  else if (tu.step === 1 && tu.shots >= 2) { tu.step = 2; tu.t = 0; }
+  else if (tu.step === 2 && tu.t > 4) tutDone();
+}
+function tutDone() { app.tut = null; state.tut = true; saveState(); }
+function drawTutorial(t) {
+  const tu = app.tut; if (!tu || !app.g || app.g.over) return;
+  tu.t += 1 / 60;
+  const cx = FX + SHOOT_X, cy = FY + SHOOT_Y;
+  if (tu.step === 0) {
+    // Hand gleitet vom unteren Feld schräg nach oben, gepunktete Spur dahinter
+    const k = (t * 0.6) % 1, hx = cx - 40 - 180 * k, hy = cy - 220 - 260 * k;
+    ctx.globalAlpha = 0.85;
+    for (let i = 0; i < 8; i++) { const q = k * i / 8; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx - 40 - 180 * q, cy - 220 - 260 * q, 5, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    text("👆", hx + 10, hy + 30, 72);
+    tutBox("Finger aufs Feld legen und ziehen zum Zielen.\nLoslassen zum Schießen.", 640);
+  } else if (tu.step === 2) {
+    const nx = cx - 120, ny = cy + 50, p = 1 + 0.12 * Math.sin(t * 6);
+    ctx.strokeStyle = "#ffd34d"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(nx, ny, R * 1.15 * p, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.3 * p, 0, 7); ctx.stroke();
+    tutBox("Tippe auf die Kanone oder die kleine Kugel,\num die beiden Kugeln zu tauschen.", 760);
+    if (tu.t > 7) tutDone();
+  }
+}
+function tutBox(msg, y) {
+  const lines = msg.split("\n");
+  ctx.fillStyle = "rgba(20,10,40,0.82)"; rr(60, y - 44, CW - 120, 40 + lines.length * 36, 22); ctx.fill();
+  ctx.strokeStyle = "rgba(255,211,77,0.7)"; ctx.lineWidth = 2; ctx.stroke();
+  lines.forEach((l, i) => text(l, CW / 2, y - 10 + i * 36, 26, "#fff", "center", 800));
 }
 function startGame(mode, level, use = {}) {
   begin();
   app.mode = mode; state.boostActive = use;
+  app.tut = mode === "adv" && level === 1 && !state.tut ? { step: 0, t: 0, shots: 0 } : null;
   const seed = mode === "adv" ? 1000 + level : mode === "daily" ? hashStr("blasenblitz-" + todayStr()) : (Math.random() * 4294967296) >>> 0;
   app.g = new Game({ mode, seed, level, boost: use });
 }
@@ -1350,6 +1457,8 @@ function startDaily() {
 
 /** Rundenende in den Solo-Modi: Belohnung, Aufgaben, Ergebnis-Fenster. */
 function finishSolo() {
+  updateMusic(true);
+  if (app.tut) tutDone();
   const g = app.g; app.endShown = true; $("quitBtn").classList.add("hidden");
   trackTasks(g, g.won);
   let coins = g.coins, title, main, alt, note = "", starsTxt = "";
@@ -1638,6 +1747,7 @@ function applyRound(w, score, final) {
   }, 2200);
 }
 function finishDuel(won) {
+  updateMusic(true);
   app.endShown = true; $("quitBtn").classList.add("hidden");
   const bot = !!(app.net && app.net.bot), coins = bot ? (won ? 20 : 5) : won ? 40 : 10;
   Wallet.add(coins, bot ? "Duell gegen Computer" : "Duell");
@@ -1703,7 +1813,11 @@ function frame(now) {
     }
   } else acc = 0;
   // Teilchen
-  for (const p of app.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.ball ? 1400 : 500) * dt; if (!p.ball) { p.vx *= 0.96; } }
+  for (const p of app.parts) {
+    p.t += dt;
+    if (p.pop || p.ring) { if (p.pop && !p.burst && p.t >= 0) { p.burst = true; burst(p.x, p.y, p.c, 7); } continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.ball ? 1400 : 500) * dt; if (!p.ball) { p.vx *= 0.96; }
+  }
   app.parts = app.parts.filter(p => p.t < p.life && p.y < CH + 80);
   for (const s of app.texts) s.t += dt;
   app.texts = app.texts.filter(s => s.t < s.life);
@@ -1722,7 +1836,14 @@ $("duelBtn").onclick = () => { initAudio(); openLobby(); };
 $("shopBtn").onclick = openShop;
 $("tasksBtn").onclick = openTasks;
 $("helpBtn").onclick = () => showPanel("helpPanel");
-$("soundBtn").onclick = () => { state.sound = !state.sound; saveState(); if (state.sound) initAudio(); refreshMenu(); };
+// Ton-Knopf reihum: Ton + Musik → nur Ton → aus
+$("soundBtn").onclick = () => {
+  if (state.sound && state.music) state.music = false;
+  else if (state.sound) state.sound = false;
+  else { state.sound = true; state.music = true; }
+  saveState(); initAudio(); updateMusic(true); refreshMenu();
+  showToast(state.sound ? (state.music ? "Ton und Musik an" : "Nur Ton, keine Musik") : "Ton aus");
+};
 $("endMenu").onclick = () => toMenu();
 $("quitBtn").onclick = () => {
   // Abbruch im Tages-Rätsel: der Versuch zählt mit dem bisherigen Stand
