@@ -12,6 +12,9 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
 **Repo:** `almaz6380/Blasenblitz`, öffentlich. Alles liegt auf `main`. GitHub Pages veröffentlicht `main` unter
 `https://almaz6380.github.io/Blasenblitz/`.
 
+**Hauptadresse:** `https://blasenblitz.wellapps.app/`. Der eigene Cloudflare-Worker `blasenblitz` reicht die Dateien von
+GitHub Pages durch (etwa 1 Minute nach einem Push aktuell) und führt die Rangliste. Siehe „Server und Rangliste“.
+
 **Stand:** Der Prototyp ist fertig und automatisch getestet. Er stammt aus dem Repo `almaz6380/brainstorm` (Ordner
 `blasen-blitz/`). Hier geht es weiter, die Kopie in `brainstorm` wird nicht mehr gepflegt.
 
@@ -24,8 +27,13 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
 ## Feste Regeln (nicht verhandelbar)
 - **Eine Datei:** Das Spiel bleibt in `index.html`. Keine Build-Tools, keine Frameworks. Einzige fremde Bibliothek
   ist `peerjs@1.5.5`, fest gepinnt und nur für den Online-Modus nachgeladen.
-- **Keine Kosten:** keine API-Keys, kein eigener Server. Es gibt nur Spielmünzen, nie echtes Geld. Keine Werbung
-  ohne ausdrückliche Anweisung.
+- **Keine Kosten:** nur Gratis-Tarife. Es gibt nur Spielmünzen, nie Käufe mit echtem Geld.
+- **Server und Werbung (Entscheidung des Users vom 07.12.2026):**
+  - Erlaubt sind genau ein eigener Cloudflare-Worker mit D1 für Rangliste und Auslieferung (siehe unten) und
+    **nur freiwillige Belohnungs-Videos**.
+  - Keine Zwischenwerbung, keine Banner, ohne neue Anweisung.
+  - Den Worker `plattform-production` und die Routen von `wellapps.app` nie anfassen. Dort laufen andere Projekte
+    (Worm Attack).
 - **Deutsch:** alle Texte im Spiel, in Kommentaren und in Commit-Nachrichten.
 - **Handy zuerst:**
   - Hochformat, Canvas 720 × 1280.
@@ -51,6 +59,8 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
 | `tests/sim.test.js` | Spielkern ohne Browser |
 | `tests/ui.test.js` | Solo-Modi, Shop, Aufgaben und Speichern im simulierten iPhone |
 | `tests/online.test.js` | Duell mit zwei Fenstern: `local` (BroadcastChannel) oder `peer` (echter Dienst) |
+| `server/worker.js`, `server/schema.sql` | Cloudflare-Worker: Auslieferung von GitHub Pages und Ranglisten-API, D1-Tabelle `punkte` |
+| `werkzeug/server-deploy.sh` | Legt Datenbank, Worker und Route an bzw. aktualisiert sie (mehrfach aufrufbar) |
 
 ## Grafik
 - **Herkunft:** Der User erzeugt die Bilder mit Gemini. Die Prompts stehen in `GRAFIK-PROMPTS.md` (Stil „Bonbon-Glanz“).
@@ -87,7 +97,9 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 | `Board` | Sechseck-Raster. Versetzte Reihen haben 10 statt 11 Plätze. `parity` merkt sich, welche Reihen versetzt sind. `pushRow` schiebt oben eine Reihe ein. `drops` = wie weit die Decke gesunken ist |
 | `trace(board, winkel)` | Flugbahn in 6-Punkte-Schritten mit Wandabprall. Liefert Punkte, Ziel-Zelle und Länge. Wird für den Schuss **und** die Zielhilfe benutzt, darum stimmen beide immer überein |
 | `snapCell` | Nächste freie Zelle, die an der Decke oder an einer Kugel hängt |
-| `levelParams(L)`, `SHAPES`, `fillBoard` | Level-Bau: Farben, Reihen, Form, Eis, Stein (ab 8), Kette (ab 12), Münzen, Fehlschuss-Grenze, Boss (jedes 10. Level). Level `L` hat immer den Seed `1000 + L` |
+| `levelParams(L)`, `SHAPES`, `fillBoard` | Level-Bau: Farben, Reihen, Form, Eis, Stein (ab 8), Kette (ab 12), Münzen, Fehlschuss-Grenze, Boss (jedes 10. Level). Level `L` hat immer den Seed `1000 + L`. Level 1–40 sind fest eingestellt (nicht ändern, sonst stimmen die Messwerte nicht), ab 41 rechnet `levelParams` mit Welt und Zehner-Rhythmus |
+| `WELTEN`, `weltVon(L)`, `MAX_LEVEL` | 10 Welten zu je 100 Level (1000 insgesamt). Jede Welt hat Name, Farbe und Faktoren für Eis, Stein, Kette, Münzen. Neue Formen nur hinten an `SHAPES` anhängen |
+| `Game.rescue()` | Zweite Chance nach einem Belohnungs-Video: unterste drei Reihen weg (Kronen bleiben), Decke 2 Reihen hoch |
 | `Game` | Eine Partie. `fire(a)`, `swap()`, `step()` (1/120 s), `resolve()` nach der Landung. Ereignisse landen in `events` |
 | `Bot(seed, skill, aimErr)` | Probiert Winkel in Schritten von 0,025 rad für die aktuelle und die nächste Kugel und bewertet die Landestelle. `aimErr` verschiebt den Winkel zufällig (Mensch-Ersatz). Läuft im Menü als Vorführung, als Gegner im Computer-Duell und in den Tests |
 
@@ -122,6 +134,8 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 
 - **Sterne-Schwellen:** `STAR2 = 38` und `STAR3 = 52` Punkte pro Startkugel (`Game.stars()`). Das ist etwa der
   Mittelwert bzw. das beste Viertel des Mensch-Ersatzes.
+- **Welten** (Stichproben, Mensch-Ersatz): W1 93 %, W2 93 %, W3 80 %, W4 73 %, W5 73 %, W6 67 %, W7 73 %, W8 53 %,
+  W9 40 %, W10 53 %. Der perfekte Computer schafft alle 50 Stichproben.
 - **Ehrlich:** Das ist simuliert. Mit echten Menschen ist es noch nicht geprüft.
 
 ## Münzen (`Wallet`)
@@ -141,7 +155,11 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
   beträgt 20 + 10 pro Tag in Folge, höchstens 70.
 - **Spielstände:** Spieleigene Stände liegen unter `bl_`: `level`, `stars`, `best`, `daily`, `boost`, `skins`,
   `sound`, `music`, `tut` (Anleitung gesehen), `fails` / `gift` (nach 2 Niederlagen im selben Level gibt es einmal
-  eine kostenlose Zielhilfe), `duelWins`.
+  eine kostenlose Zielhilfe), `duelWins`, `name`, `cb` (Farbenblind), `vib`, `rad` / `radExtra` (Glücksrad),
+  `truhen`, `abz` (Abzeichen-Stufen), `stats` (Zähler für Abzeichen), `rivalen` (Bilanz gegen Freunde), `pid`
+  (zufällige Geräte-ID für die Rangliste), `rangOffen` (noch zu sendende Werte), `werbung` (Videos heute).
+- **Belohnungen:** Glücksrad (`RAD`, einmal am Tag gratis), Sterne-Truhe alle `TRUHE_STERNE` = 30 Sterne,
+  `ABZEICHEN` mit drei Stufen (`ABZ_LOHN` 50/150/500), 500 Münzen pro geschaffter Welt.
 
 ## Online-Duell
 - **Verbinden:** Gastgeber-Code mit 4 Stellen oder Link `?join=CODE`. PeerJS-ID `blasenblitz-v2-<Code>`.
@@ -165,11 +183,46 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
   (`bot: true`). Er spielt eine eigene `Game` mit `Bot` (Stufen in `BOT_STUFEN`: leicht, mittel, schwer) und
   antwortet mit `atk`, `mini` und `over` wie ein Mensch. Der Rest des Duell-Ablaufs bleibt gleich. Münzen 20 / 5,
   Siege zählen nicht zu `duelWins`.
+- **Namen und Emojis:** `hello` und `start` tragen `n` (Name), `emo` mit `e` = Index in `EMOJIS` (feste Auswahl,
+  kein freier Text). Das ist mit v2 verträglich: Alte Fassungen ignorieren neue Felder und unbekannte Nachrichten.
 - **Angriffsstärke:** fallende Kugeln minus 2, +1 bei 6 oder mehr geplatzten Kugeln, +1 ab Combo 3, höchstens 8.
 - **Bekannte Grenzen:**
   - Kein TURN-Server, darum klappt die Verbindung nicht in jedem Netz.
   - Wechselt einer die App, pausiert nur sein Feld.
   - Kommen beide fast gleichzeitig unten an, entscheidet die Reihenfolge beim Gastgeber.
+
+## Server und Rangliste
+- **Worker `blasenblitz`** (Konto des Users, Gratis-Tarif), Route `blasenblitz.wellapps.app/*`. Sie ist genauer als
+  `*.wellapps.app/*` von `plattform-production` und gewinnt darum.
+- **D1-Datenbank `blasenblitz`**, Tabelle `punkte` (`id`, `modus`, `zeitraum`, `name`, `wert`, `zeit`). Pro Gerät,
+  Modus und Zeitraum steht ein Eintrag mit dem besten Wert, bei Sternen der aktuelle Wert.
+- **API:**
+  - `POST /api/score {id, name, modus, wert, tag}`
+  - `GET /api/top?modus=endlos|taeglich|sterne&zeitraum=alle&tag=…&id=…` liefert die Top 50, den eigenen Platz und
+    die Anzahl.
+  - CORS erlaubt: die eigene Adresse, github.io und localhost.
+- **Schutz:** Name gesäubert (höchstens 16 Zeichen, Sperrwörter), Höchstwerte je Modus, 3 s Abstand pro Gerät und
+  Modus. Betrug ist trotzdem möglich (kein Server-Spielstand). Ehrlich so sagen.
+- **Daten:** nur Name, Punkte und eine zufällige ID. Testeinträge nach Tests wieder löschen.
+- **Bereitstellen:** `bash werkzeug/server-deploy.sh`. In der Claude-Sitzung kommt der Cloudflare-Schlüssel über den
+  Proxy, sonst `CF_TOKEN` setzen.
+- **Tests:** `ui.test.js` und `online.test.js` fangen `/api/` ab und sprechen die echte Rangliste nie an.
+- **Service-Worker:** `/api/` wird nie zwischengespeichert.
+
+## Werbung (nur Belohnungs-Videos)
+- **Google „H5 Games Ads“** (Ad Placement API, `adBreak({ type: "reward" })`).
+- **Probe-Modus:** Ist `AD_CLIENT` leer, zeigt das Spiel statt des Videos einen 5-Sekunden-Platzhalter.
+- **Plätze:**
+  - Ergebnis: Münzen extra, oder nach dem Verlieren im Abenteuer weiterspielen (einmal pro Versuch).
+  - Glücksrad: bis zu 3× am Tag nochmal drehen.
+  - Shop: +25 Münzen.
+  - Höchstens 10 Videos am Tag (`WERBUNG_PRO_TAG`).
+- **Zum Geldverdienen:**
+  1. Der User braucht ein AdSense-Konto mit Freigabe für H5-Spiele-Anzeigen und die Website `wellapps.app`.
+  2. Dann `AD_CLIENT = "ca-pub-…"` eintragen und nach dem Test `AD_TEST = false` setzen.
+  3. `ads.txt` muss unter `https://wellapps.app/ads.txt` liegen. Das ist die Domain von `plattform-production`,
+     darum nur mit Zustimmung des Users.
+  4. Erst mit echtem Konto prüfen, ob das Video im Handy-Browser zuverlässig startet.
 
 ## Oberfläche und Spielgefühl
 - **Ton:** WebAudio, keine Dateien. `blopp()` für das Platzen (Tonhöhe steigt mit der Combo), `MUSIK` ist eine
@@ -179,6 +232,13 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 - **Anleitung:** `app.tut` beim ersten Level 1 (Hand zum Zielen, dann Hinweis zum Tauschen).
 - **Level-Karte:** `openLevels()` baut einen geschwungenen Weg (`kartePunkt`), Level 1 unten. Die Klassen `.lv` und
   `.lv.cur` braucht `ui.test.js`.
+- **Welten-Karte:** `openLevels(welt)` zeigt eine Welt (100 Knöpfe) mit Pfeilen. Hintergrund im Spiel:
+  `weltBild(w)` nimmt `grafik/welt-N.jpg`, wenn in `GRAFIK` eingetragen, sonst wird `spiel.jpg` eingefärbt.
+- **Menü:** 🏆 Rangliste und ⚙️ Einstellungen oben rechts, 🎁 Belohnungen neben Duell.
+- **Teilen:** `ergebnisBild(app.ergebnis)` zeichnet eine Karte 720 × 960. `teileErgebnis()` nutzt das Teilen-Menü
+  (`navigator.share` mit Datei), sonst Download.
+- **Farbenblind:** `drawFarbZeichen` (Kreis, Dreieck, Quadrat, Raute, Stern, Kreuz). Der Sprite-Schlüssel enthält
+  `state.cb`.
 - **Kopfzeile:** Name in einer Glas-Pille, Punkte darunter. Im Abenteuer zeigt `drawStarBar` den Weg zu 2★ und 3★.
 - **Zielhilfe:** leuchtende Punkte in der Kugelfarbe. Die Vorschau-Kugel an der Landestelle gibt es ohne Abprall
   immer, mit Abprall nur mit dem Booster „Lange Zielhilfe“, damit der Booster seinen Wert behält.
@@ -186,7 +246,9 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 ## Nächste Schritte (nur nach Rückmeldung des Users)
 1. **Auf echten Handys testen:** Den User bitten, auf iPhone und Android zu spielen, das Duell mit zwei Handys zu
    testen und zu sagen, ob es zu leicht oder zu schwer ist.
-2. **Später, nur auf Anweisung:** handgebaute Level, Rangliste mit Fremden (braucht einen Server) oder Store-App.
+2. **Welt-Hintergründe 2–10** (`grafik/welt-N.jpg`) einbauen, sobald der User sie schickt (`werkzeug/hintergrund.js`).
+3. **Werbung scharf schalten,** wenn der User eine AdSense-Kennung hat.
+4. **Später, nur auf Anweisung:** Store-App.
 
 ## Arbeitsweise
 - **Vor jedem Commit:**

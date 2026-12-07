@@ -9,7 +9,9 @@ So geht's:
 - **Dateiname:** Die Datei, in der das Bild später im Spiel liegt, steht jeweils in Klammern.
 
 ## Stand
-- **Alle 20 eingebaut** (Stand 07.12.2026). Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
+- **1–20 eingebaut** (Stand 07.12.2026).
+- **21–29 neu, noch offen:** Welt-Hintergründe 2–10.
+- Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
 
 ## Teil 1 – Startbildschirm und Menü
 
@@ -221,3 +223,60 @@ Premium casual mobile game art, glossy candy style, juicy 3D look with soft stud
 Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. One small cute chunky golden crown with three rounded points and a red candy gem in the middle, glossy, seen from the front, centered. Solid flat pure magenta (#FF00FF) background, nothing else.
 ```
 
+## Teil 4 – Welt-Hintergründe (Abenteuer)
+
+Welt 1 nutzt den Spiel-Hintergrund (Nr. 2). Bis ein Bild da ist, färbt das Spiel Nr. 2 in der Farbe der Welt ein.
+
+### 21 · Welt 2 Eisgipfel (9:16, `grafik/welt-2.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: frozen ice mountains at night, pale blue and icy turquoise tones, snow-covered peaks at the bottom edge, soft aurora in the sky, tiny ice crystals.
+```
+
+### 22 · Welt 3 Dschungel (9:16, `grafik/welt-3.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: lush candy jungle at dusk, deep green and teal tones, big glossy leaves and vines only at the left and right edges, fireflies.
+```
+
+### 23 · Welt 4 Meerestiefe (9:16, `grafik/welt-4.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: deep underwater ocean, dark blue to navy tones, light rays from above, soft coral and seaweed only at the bottom edge, small rising air bubbles at the sides.
+```
+
+### 24 · Welt 5 Wüste (9:16, `grafik/welt-5.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: candy desert at sunset, warm orange and sand tones fading to dusky purple sky, smooth dunes at the bottom edge, a few soft stars.
+```
+
+### 25 · Welt 6 Vulkan (9:16, `grafik/welt-6.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: volcano land at night, dark red and deep purple tones, glowing lava cracks only at the bottom edge, floating embers, dark smoky sky.
+```
+
+### 26 · Welt 7 Wolkenstadt (9:16, `grafik/welt-7.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: dreamy city in the clouds, soft pink and lavender tones, fluffy clouds and tiny towers only at the bottom and side edges, gentle sunlight.
+```
+
+### 27 · Welt 8 Kristallhöhle (9:16, `grafik/welt-8.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: magical crystal cave, deep violet and indigo tones, glowing purple and blue crystals only at the edges and bottom, soft sparkles.
+```
+
+### 28 · Welt 9 Weltall (9:16, `grafik/welt-9.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: outer space, deep blue-black tones with a purple nebula, distant stars, a small ringed planet in one upper corner, calm center.
+```
+
+### 29 · Welt 10 Regenbogen-Schloss (9:16, `grafik/welt-10.jpg`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. Vertical 9:16 background for the play field of a bubble shooter. Very low contrast and calm in the middle and the upper two thirds so colorful bubbles stay readable, details only at the outer edges and at the bottom, soft vignette. No text, no characters, no bubbles, no objects in the middle. Theme: fairy-tale rainbow castle at twilight, golden and rainbow pastel tones, castle towers only at the bottom edge, soft glowing rainbow arc high in the sky.
+```

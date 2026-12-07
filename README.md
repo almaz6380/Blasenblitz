@@ -2,14 +2,16 @@
 
 Ein eigener Bubble-Shooter fürs Handy, gemacht als Web-App. Du zielst mit dem Finger, verbindest drei gleiche Farben
 und zündest Spezialkugeln. Dazu gibt es Münzen mit Tagesbonus, Aufgaben und Shop, ein Online-Duell gegen Freunde
-und ein Duell gegen den Computer.
+und ein Duell gegen den Computer. 1000 Level in 10 Welten, Glücksrad, Truhen, Abzeichen und eine Rangliste.
 
-**Kostenlos:** keine API-Keys, kein eigener Server, keine Anmeldung und keine Käufe mit echtem Geld.
+**Kostenlos:** keine Anmeldung und keine Käufe mit echtem Geld. Werbung gibt es nur als freiwillige Videos gegen eine
+Belohnung.
 
 ## Spielen
 - **Lokal:** Im Ordner `python3 -m http.server 8766` starten und `http://localhost:8766/` öffnen.
   Ein Doppelklick auf `index.html` geht auch, dann aber ohne Installation und ohne Offline-Modus.
-- **Online:** `https://almaz6380.github.io/Blasenblitz/` (GitHub Pages, siehe unten). Danach auf dem Handy öffnen und so installieren:
+- **Online:** `https://blasenblitz.wellapps.app/`. Ersatzadresse: `https://almaz6380.github.io/Blasenblitz/`, die
+  Rangliste funktioniert auch dort. Danach auf dem Handy öffnen und so installieren:
   - iPhone: *Teilen → Zum Home-Bildschirm*
   - Android: *App installieren*
 
@@ -50,7 +52,9 @@ Kugel eine zufällige Spezialkugel.
 
 ## Modi
 - **🗺️ Abenteuer:**
-  - Die Level liegen auf einer Karte, Level 1 ganz unten.
+  - **1000 Level in 10 Welten**, z. B. Bonbon-Tal, Eisgipfel, Dschungel, Meerestiefe, Wüste, Vulkan und Weltall. Jede
+    Welt hat ihren Schwerpunkt, im Eisgipfel z. B. viel Eis. Eine geschaffte Welt bringt 500 Münzen.
+  - Die Level liegen auf einer Karte, Level 1 ganz unten. Mit den Pfeilen wechselst du die Welt.
   - Level freiräumen und bis zu 3 Sterne nach Punkten holen. Der Balken oben zeigt, wie weit es noch bis 2 und 3
     Sterne ist.
   - **Boss-Level** (10, 20, 30 …): Besiege die drei Kronen-Kugeln. Alle 20 Sekunden kommt eine neue Reihe dazu.
@@ -65,10 +69,24 @@ Kugel eine zufällige Spezialkugel.
   - Das Ergebnis lässt sich teilen.
 - **👥 Duell:**
   - Online gegen einen Freund oder gegen den Computer (leicht, mittel, schwer).
+  - Mit 😀 schickst du Emojis. Das Spiel merkt sich die Bilanz gegen jeden Freund.
   - Beide spielen gleichzeitig dasselbe Feld.
   - Wer Kugeln fallen lässt, 6 oder mehr auf einmal platzen lässt oder eine Combo ab 3 schafft, schickt dem anderen
     graue Kugeln.
   - Wer zuerst unten ankommt, verliert die Runde. Wer zuerst zwei Runden gewinnt, gewinnt das Duell.
+
+## Belohnungen, Rangliste, Teilen
+- **🎁 Belohnungen:**
+  - Glücksrad einmal am Tag gratis.
+  - Alle 30 Sterne eine Truhe.
+  - 9 Abzeichen in drei Stufen, zum Beispiel „Boss-Jäger“ oder „Combo-König“.
+- **🏆 Rangliste:**
+  - Ranglisten: Endlos-Punkte (diese Woche und für immer), Tages-Rätsel von heute und Sterne.
+  - Dafür brauchst du einen Namen (⚙️).
+  - Gespeichert werden nur der Name, die Punkte und eine zufällige Geräte-ID.
+- **📤 Teilen:** Im Ergebnis-Fenster erzeugt das Spiel ein Bild mit Sternen und Punkten, das du z. B. über WhatsApp
+  schicken kannst.
+- **⚙️ Einstellungen:** Name, Farbenblind-Modus (jede Farbe bekommt ein Zeichen) und Vibration.
 
 ## Münzen
 - **Geldbörse:** Die Münzen liegen auf dem Gerät unter dem Schlüssel `mz_wallet`. Eine neue Geldbörse startet mit
@@ -84,6 +102,8 @@ Kugel eine zufällige Spezialkugel.
   - **Booster:** Start-Bombe, Regenbogen, Farbbombe und lange Zielhilfe, einmal pro Runde.
   - **Kugel-Designs:** Bonbon, Juwel, Gesichter und Planeten.
   - **Kanonen-Farben.**
+- **Videos (freiwillig):** Ein kurzes Video bringt Münzen extra, einen weiteren Dreh am Glücksrad oder eine zweite
+  Chance nach dem Verlieren. Höchstens 10 am Tag. Solange kein Werbe-Konto eingetragen ist, läuft ein Platzhalter.
 
 ## Online-Duell: so geht's
 1. „Duell“ antippen, dann „Freund einladen“. Du bekommst einen 4-stelligen Code und einen Link.
@@ -103,6 +123,11 @@ Gegen den Computer: „Duell“ antippen und eine Stufe wählen. Das geht auch o
   speichern. Nach 1 bis 2 Minuten ist das Spiel erreichbar.
 
 GitHub Pages liefert HTTPS. Das brauchen die Installation und der Online-Modus.
+
+## Server
+Ein eigener Cloudflare-Worker (`server/worker.js`, Gratis-Tarif) liefert das Spiel unter `blasenblitz.wellapps.app`
+aus. Die Dateien holt er von GitHub Pages. Außerdem speichert er die Rangliste in einer D1-Datenbank.
+Bereitstellen: `bash werkzeug/server-deploy.sh`.
 
 ## Technik
 - **Aufbau:** eine Datei `index.html` mit Canvas 2D und reinem JavaScript. Dazu kommen Manifest, Service-Worker und
