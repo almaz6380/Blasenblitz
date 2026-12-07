@@ -9,8 +9,8 @@ So geht's:
 - **Dateiname:** Die Datei, in der das Bild später im Spiel liegt, steht jeweils in Klammern.
 
 ## Stand
-- **1–20 eingebaut** (Stand 07.12.2026).
-- **21–29 neu, noch offen:** Welt-Hintergründe 2–10.
+- **1–29 eingebaut** (Stand 07.12.2026).
+- **Welt 2 (Eisgipfel):** oben und seitlich beschnitten, weil dort bunte Kugeln gemalt waren.
 - Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
 
 ## Teil 1 – Startbildschirm und Menü

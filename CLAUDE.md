@@ -233,7 +233,10 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 - **Level-Karte:** `openLevels()` baut einen geschwungenen Weg (`kartePunkt`), Level 1 unten. Die Klassen `.lv` und
   `.lv.cur` braucht `ui.test.js`.
 - **Welten-Karte:** `openLevels(welt)` zeigt eine Welt (100 Knöpfe) mit Pfeilen. Hintergrund im Spiel:
-  `weltBild(w)` nimmt `grafik/welt-N.jpg`, wenn in `GRAFIK` eingetragen, sonst wird `spiel.jpg` eingefärbt.
+  `weltBild(w)` nimmt `grafik/welt-N.jpg`. Die Weltbilder stehen nicht in `GRAFIK` und nicht in der SHELL von
+  `sw.js`: `weltLaden(w)` lädt sie erst beim ersten Bedarf (Karte oder Levelstart), bis dahin wird `spiel.jpg`
+  eingefärbt. `drawBackground` dunkelt Weltbilder unten ab, damit die nächste Kugel lesbar bleibt.
+  Gemalte Kugeln in neuen Bildern wegschneiden, sie sehen sonst wie Spielkugeln aus.
 - **Menü:** 🏆 Rangliste und ⚙️ Einstellungen oben rechts, 🎁 Belohnungen neben Duell.
 - **Teilen:** `ergebnisBild(app.ergebnis)` zeichnet eine Karte 720 × 960. `teileErgebnis()` nutzt das Teilen-Menü
   (`navigator.share` mit Datei), sonst Download.
@@ -246,9 +249,8 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 ## Nächste Schritte (nur nach Rückmeldung des Users)
 1. **Auf echten Handys testen:** Den User bitten, auf iPhone und Android zu spielen, das Duell mit zwei Handys zu
    testen und zu sagen, ob es zu leicht oder zu schwer ist.
-2. **Welt-Hintergründe 2–10** (`grafik/welt-N.jpg`) einbauen, sobald der User sie schickt (`werkzeug/hintergrund.js`).
-3. **Werbung scharf schalten,** wenn der User eine AdSense-Kennung hat.
-4. **Später, nur auf Anweisung:** Store-App.
+2. **Werbung scharf schalten,** wenn der User eine AdSense-Kennung hat.
+3. **Später, nur auf Anweisung:** Store-App.
 
 ## Arbeitsweise
 - **Vor jedem Commit:**

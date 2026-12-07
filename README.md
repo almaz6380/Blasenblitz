@@ -53,7 +53,7 @@ Kugel eine zufällige Spezialkugel.
 ## Modi
 - **🗺️ Abenteuer:**
   - **1000 Level in 10 Welten**, z. B. Bonbon-Tal, Eisgipfel, Dschungel, Meerestiefe, Wüste, Vulkan und Weltall. Jede
-    Welt hat ihren Schwerpunkt, im Eisgipfel z. B. viel Eis. Eine geschaffte Welt bringt 500 Münzen.
+    Welt hat ihren eigenen Hintergrund und ihren Schwerpunkt, im Eisgipfel z. B. viel Eis. Eine geschaffte Welt bringt 500 Münzen.
   - Die Level liegen auf einer Karte, Level 1 ganz unten. Mit den Pfeilen wechselst du die Welt.
   - Level freiräumen und bis zu 3 Sterne nach Punkten holen. Der Balken oben zeigt, wie weit es noch bis 2 und 3
     Sterne ist.

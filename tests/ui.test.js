@@ -173,6 +173,14 @@ fs.mkdirSync(shots, { recursive: true });
   await shot("12-karte");
   await page.locator("#levelPanel [data-back]").click();
 
+  // Eigener Hintergrund für Welt 2, erst bei Bedarf geladen
+  check(await page.evaluate(() => !BL.IMG["welt-3"]), "Weltbilder werden nicht beim Start geladen");
+  await page.evaluate(() => BL.startGame("adv", 105));
+  await page.waitForFunction(() => !!BL.IMG["welt-2"], null, { timeout: 5000 }).catch(() => {});
+  check(await page.evaluate(() => BL.weltBild(2) === BL.IMG["welt-2"] && BL.IMG["welt-2"].naturalWidth === 720), "Welt 2 hat ihr eigenes Bild welt-2.jpg");
+  await shot("16-welt2");
+  await page.click("#quitBtn");
+
   // Boss-Level: drei Kronen, Anzeige oben
   await page.evaluate(() => BL.startGame("adv", 10));
   await page.waitForTimeout(500);
