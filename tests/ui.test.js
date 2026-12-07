@@ -124,6 +124,13 @@ fs.mkdirSync(shots, { recursive: true });
   const t0 = await tonZustand(); await page.click("#soundBtn"); const t1 = await tonZustand(); await page.click("#soundBtn"); const t2 = await tonZustand(); await page.click("#soundBtn"); const t3 = await tonZustand();
   check([t0, t1, t2, t3].join(" ") === "11 10 00 11", `Ton-Knopf schaltet reihum (${[t0, t1, t2, t3].join(" → ")})`);
 
+  // Level-Karte: geschwungener Weg, aktuelles Level hervorgehoben, gesperrte mit Schloss
+  await page.click("#advBtn"); await page.waitForTimeout(300);
+  const karte = await page.evaluate(() => ({ n: document.querySelectorAll(".lv").length, cur: document.querySelector(".lv.cur").textContent.trim(), zu: document.querySelectorAll(".lv:disabled .zu").length, svg: !!document.querySelector("#levelGrid svg path") }));
+  check(karte.n >= 30 && karte.cur.startsWith("2") && karte.zu === karte.n - 2 && karte.svg, `Level-Karte: ${karte.n} Level, aktuell ${karte.cur}, ${karte.zu} gesperrt`);
+  await shot("12-karte");
+  await page.locator("#levelPanel [data-back]").click();
+
   // Boss-Level: drei Kronen, Anzeige oben
   await page.evaluate(() => BL.startGame("adv", 10));
   await page.waitForTimeout(500);

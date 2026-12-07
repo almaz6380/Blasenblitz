@@ -9,7 +9,8 @@ So geht's:
 - **Dateiname:** Die Datei, in der das Bild später im Spiel liegt, steht jeweils in Klammern.
 
 ## Stand
-- **Alle 17 eingebaut** (Stand 07.12.2026). Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
+- **1–17 eingebaut** (Stand 07.12.2026). Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
+- **18–20 neu, noch offen:** Farbbombe, Kette, Krone. Bis sie da sind, zeichnet das Spiel sie selbst.
 
 ## Teil 1 – Startbildschirm und Menü
 
@@ -200,3 +201,24 @@ Premium casual mobile game art, glossy candy style, juicy 3D look with soft stud
 ```
 App icon: a cluster of glossy candy bubbles with a bright yellow lightning bolt on a deep violet background, simple and bold, readable at small size. No text.
 ```
+
+## Teil 3 – Neue Kugeln
+
+### 18 · Farbbombe (1:1, `grafik/farbbombe.png`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. One round glossy dark charcoal candy bubble with six small shiny dots in red, orange, yellow, green, blue and purple arranged in a ring on its surface, a tiny glowing paint splash in the middle, centered. Solid flat pure magenta (#FF00FF) background, nothing else.
+```
+
+### 19 · Kette (1:1, `grafik/kette.png`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. A closed ring made of chunky shiny silver chain links, seen straight from the front, perfect circle, the middle of the ring is completely empty, centered, filling most of the image. Solid flat pure green (#00FF00) background, also inside the ring, nothing else.
+```
+
+### 20 · Krone (16:9, `grafik/krone.png`)
+
+```
+Premium casual mobile game art, glossy candy style, juicy 3D look with soft studio lighting, strong white highlights, subtle reflections, rounded chunky shapes, vibrant saturated colors (cherry red #ff4d6d, orange #ff9f1c, lemon yellow #ffe14d, mint green #3ddc84, sky blue #3da5ff, grape purple #b065ff), deep violet accents, high detail, clean edges, no watermark, no signature. One small cute chunky golden crown with three rounded points and a red candy gem in the middle, glossy, seen from the front, centered. Solid flat pure magenta (#FF00FF) background, nothing else.
+```
+

@@ -61,13 +61,23 @@
   .wallet { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; }
   .coin { color: var(--accent); }
   .stars { font-size: 34px; text-align: center; letter-spacing: 6px; }
-  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .lv { aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.06); color: var(--text);
-    font: inherit; font-weight: 800; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-  .lv small { font-size: 10px; color: var(--accent); letter-spacing: 1px; }
-  .lv.cur { background: var(--accent); color: #241a00; }
-  .lv.cur small { color: #241a00; }
-  .lv:disabled { opacity: .35; }
+  .karte { position: relative; width: min(300px, 100%); margin: 0 auto; flex: none; }
+  .karte svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .lv { position: absolute; width: 62px; height: 62px; transform: translate(-50%, -50%); border-radius: 50%; padding: 0;
+    border: 2px solid rgba(255,255,255,0.35); background: radial-gradient(circle at 35% 30%, #a98bff, #5a35b8 70%); color: #fff;
+    font: inherit; font-weight: 900; font-size: 21px; text-shadow: 0 2px 3px rgba(0,0,0,.5); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+  .gfx .lv { border: 0; background: url(grafik/knopf-rund.png) center / contain no-repeat, radial-gradient(circle, #3b2266 62%, transparent 64%); box-shadow: none; }
+  .lv.cur, .gfx .lv.cur { background: radial-gradient(circle at 35% 30%, #fff3b0, #ffc21a 55%, #e08a00); color: #4a2a00;
+    text-shadow: 0 1px 0 rgba(255,255,255,.6); border: 3px solid #fff; animation: puls 1.2s ease-in-out infinite; }
+  @keyframes puls { 0%,100% { box-shadow: 0 0 0 0 rgba(255,211,77,.7); } 50% { box-shadow: 0 0 0 12px rgba(255,211,77,0); } }
+  .lv:disabled { filter: grayscale(.6) brightness(.7); cursor: default; }
+  .lv .zu { position: absolute; right: -4px; bottom: -2px; font-size: 16px; filter: none; }
+  .lv .kr { position: absolute; top: -17px; font-size: 20px; text-shadow: none; }
+  .lv small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 1px; white-space: nowrap;
+    font-size: 12px; color: var(--accent); letter-spacing: 1px; line-height: 1; }
+  .lv small img { height: 15px; margin: 0 -1px; vertical-align: middle; }
+  .lv small img.leer { opacity: .3; filter: grayscale(1); }
   .item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--line); }
   .item .ic { font-size: 26px; width: 40px; text-align: center; flex: none; }
   .ic-img { width: 40px; height: 40px; display: block; }
@@ -150,7 +160,7 @@
   <div class="panel tall hidden" id="levelPanel">
     <div class="title">🗺️ Abenteuer</div>
     <div class="note" id="levelNote"></div>
-    <div class="scroll"><div class="grid" id="levelGrid"></div></div>
+    <div class="scroll"><div class="karte" id="levelGrid"></div></div>
     <button class="btn ghost" data-back>Zurück</button>
   </div>
 
@@ -789,7 +799,8 @@ const COLORS = [
 ];
 const sprites = new Map();
 /* Grafiken aus grafik/ (mit Gemini erzeugt, freigestellt mit werkzeug/freistellen.js).
-   Fehlt eine Datei oder lädt sie nicht, bleibt die gezeichnete Fassung bzw. das Emoji. */
+   Fehlt eine Datei oder lädt sie nicht, bleibt die gezeichnete Fassung bzw. das Emoji.
+   Vorbereitet, aber noch ohne Datei: "farbbombe", "kette", "krone" (Prompts 18–20). Erst eintragen, wenn die Datei da ist. */
 const GRAFIK = ["kugel-0", "kugel-1", "kugel-2", "kugel-3", "kugel-4", "kugel-5", "bombe",
   "symbol-abenteuer", "symbol-endlos", "symbol-taeglich", "symbol-duell", "symbol-shop", "symbol-aufgaben", "symbol-muenze", "symbol-stern", "symbol-ton", "symbol-hilfe",
   "logo", "start.jpg", "spiel.jpg", "fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund",
@@ -894,6 +905,7 @@ function ballSprite(v, skin) {
 }
 /** Kettenglieder als Ring um die Kugel. */
 function drawChain(g) {
+  if (IMG.kette) { g.drawImage(IMG.kette, -R * 1.12, -R * 1.12, 2.24 * R, 2.24 * R); return; }
   g.save(); g.lineWidth = 4;
   for (let i = 0; i < 10; i++) {
     const a = i / 10 * Math.PI * 2;
@@ -907,9 +919,12 @@ function drawChain(g) {
 /** Goldene Krone und Lebenspunkte für Boss-Kugeln. */
 function drawCrown(g, hp) {
   g.save();
+  if (IMG.krone) g.drawImage(IMG.krone, -22, -24, 44, 34);
+  else {
   g.fillStyle = "#ffd34d"; g.strokeStyle = "#7a4d00"; g.lineWidth = 2;
   g.beginPath(); g.moveTo(-16, 6); g.lineTo(-18, -12); g.lineTo(-8, -3); g.lineTo(0, -16); g.lineTo(8, -3); g.lineTo(18, -12); g.lineTo(16, 6); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = "#ff4d6d"; g.beginPath(); g.arc(0, -1, 3, 0, 7); g.fill();
+  }
   for (let i = 0; i < 3; i++) { g.fillStyle = i < hp ? "#fff" : "rgba(0,0,0,0.45)"; g.beginPath(); g.arc(-12 + i * 12, 17, 4.5, 0, 7); g.fill(); }
   g.restore();
 }
@@ -1140,10 +1155,17 @@ function drawField(g, t) {
   // Zielhilfe
   if (!g.over && !g.shot && app.mode !== "menu" && (app.aiming || app.hover || app.keyAim)) {
     const { out, tr, full } = aimPath(g);
-    const col = g.cur.s ? "#ffffff" : COLORS[g.cur.k][0];
-    out.forEach(([x, y], i) => { ctx.globalAlpha = Math.max(0.25, 1 - i * 0.025); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(FX + x, FY + y, 6, 0, 7); ctx.fill(); });
+    // leuchtende Punkte in der Kugelfarbe, nach hinten kleiner und blasser
+    const col = g.cur.s ? (g.cur.s === "bomb" ? "#ffb347" : "#ffffff") : COLORS[g.cur.k][0];
+    out.forEach(([x, y], i) => {
+      const f = Math.max(0.45, 1 - i * 0.022), px = FX + x, py = FY + y;
+      ctx.globalAlpha = 0.22 * f; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 13 * f, 0, 7); ctx.fill();
+      ctx.globalAlpha = Math.max(0.35, f); ctx.beginPath(); ctx.arc(px, py, 6.5 * f, 0, 7); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.globalAlpha *= 0.8; ctx.beginPath(); ctx.arc(px - 1.5 * f, py - 1.5 * f, 2.2 * f, 0, 7); ctx.fill();
+    });
     ctx.globalAlpha = 1;
-    if (full) drawBall(g.cur, FX + b.cx(tr.r, tr.c), FY + b.cy(tr.r), 1, 0.4);
+    // Vorschau-Kugel: mit langer Zielhilfe immer, sonst nur ohne Abprall (da zeigen die Punkte ohnehin bis kurz davor)
+    if (full || tr.pts.length <= 2) drawBall(g.cur, FX + b.cx(tr.r, tr.c), FY + b.cy(tr.r), 1, full ? 0.4 : 0.22);
   }
   // fliegender Schuss
   if (g.shot) { const [x, y] = g.shotPos(); drawBall(g.shot, FX + x, FY + y); }
@@ -1203,13 +1225,22 @@ function drawMini(m, x, y, sc) {
 }
 function drawHud(g) {
   const label = app.mode === "adv" ? `Level ${g.level}` : app.mode === "endless" ? "Endlos" : app.mode === "daily" ? "Tages-Rätsel" : "Duell";
-  text(label, 100, 34, 26, "#b3a9cc", "left", 800);
-  text(g.score.toLocaleString("de-DE"), app.mode === "duel" ? 290 : CW / 2, 92, 52, "#fff", "center", 900);
-  if (g.streak >= 2) text(`Combo ×${Math.min(1 + (g.streak - 1) * 0.5, 4).toFixed(1).replace(".0", "")}`, app.mode === "duel" ? 290 : CW / 2, 132, 22, "#ffd34d");
+  // Name in einer Glas-Pille, Punkte groß darunter
+  ctx.font = `800 24px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const lw = Math.max(118, ctx.measureText(label).width + 40);
+  pill(102, 16, lw, 46, "rgba(0,0,0,0.35)", "rgba(255,255,255,0.22)");
+  text(label, 102 + lw / 2, 40, 24, "#efe6ff", "center", 800);
+  const sx = app.mode === "duel" ? 290 : CW / 2;
+  ctx.save(); ctx.shadowColor = "rgba(176,101,255,0.8)"; ctx.shadowBlur = 18;
+  text(g.score.toLocaleString("de-DE"), sx, 96, 52, "#fff", "center", 900); ctx.restore();
+  if (g.streak >= 2) text(`Combo ×${Math.min(1 + (g.streak - 1) * 0.5, 4).toFixed(1).replace(".0", "")}`, sx, 135, 22, "#ffd34d");
   if (app.mode === "daily") text(`🎯 ${g.shotsLeft} Schüsse`, 24, 128, 22, "#ff7ab8", "left");
   if (app.mode === "adv" && g.p.boss) text(`👑 Boss · noch ${g.b.bosses()} ${g.b.bosses() === 1 ? "Krone" : "Kronen"}`, 24, 128, 22, "#ffd34d", "left");
-  else if (app.mode === "adv") text("★".repeat(state.stars[g.level] || 0) || "", 24, 128, 22, "#ffd34d", "left");
-  if (app.mode === "endless") text(`Rekord ${state.best.toLocaleString("de-DE")}`, 24, 128, 20, "#b3a9cc", "left", 700);
+  else if (app.mode === "adv") drawStarBar(g, 24, 122, 230);
+  if (app.mode === "endless") {
+    const neu = g.score > state.best && state.best > 0;
+    text(neu ? "Neuer Rekord!" : `Rekord ${state.best.toLocaleString("de-DE")}`, 24, 128, 20, neu ? "#ffd34d" : "#b3a9cc", "left", 800);
+  }
   if (app.mode === "duel") {
     const d = app.duel, me = app.role === "host" ? 0 : 1;
     drawMini(d.opp, CW - 100, 14, 0.12);
@@ -1222,6 +1253,21 @@ function drawHud(g) {
     if (IMG["symbol-muenze"]) { ctx.drawImage(IMG["symbol-muenze"], CW - 172, 18, 42, 42); text(String(c), CW - 82, 40, 26, "#ffd34d"); }
     else text(`🪙 ${c}`, CW - 96, 40, 24, "#ffd34d");
   }
+}
+/** Balken zu 2 und 3 Sternen: füllt sich mit den Punkten (Grenzen STAR2 und STAR3 je Startkugel). */
+function drawStarBar(g, x, y, w) {
+  const max = g.n0 * STAR3, f = Math.min(g.score / max, 1), h = 14, m2 = STAR2 / STAR3;
+  pill(x, y, w, h, "rgba(0,0,0,0.4)", "rgba(255,255,255,0.2)");
+  if (f > 0) { const gr = ctx.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, "#ff7ab8"); gr.addColorStop(1, "#ffd34d");
+    pill(x + 2, y + 2, Math.max(h - 4, (w - 4) * f), h - 4, gr); }
+  [[m2, 2], [1, 3]].forEach(([p, n]) => {
+    const cx = x + w * p, ok = g.score >= g.n0 * (n === 2 ? STAR2 : STAR3), sz = ok ? 38 : 34;
+    ctx.globalAlpha = ok ? 1 : 0.7;
+    if (IMG["symbol-stern"]) ctx.drawImage(IMG["symbol-stern"], cx - sz / 2, y + h / 2 - sz / 2, sz, sz);
+    else text("★", cx, y + h / 2, sz, "#ffd34d");
+    ctx.globalAlpha = 1;
+    text(String(n), cx, y + h / 2 + 2, 15, "#4a2a00", "center", 900);
+  });
 }
 function drawOverlay(t) {
   if (app.mode === "duel" && app.duel) {
@@ -1348,17 +1394,26 @@ function toMenu(msg) {
   showPanel("menuPanel");
 }
 
+// Abenteuer als Karte: geschwungener Weg von unten (Level 1) nach oben, gepunktete Linie zwischen runden Knöpfen
+const KARTE_STEP = 80;
+function kartePunkt(L, cap) { return [50 + Math.sin(L * 0.85) * 30, (cap - L) * KARTE_STEP + 56]; }
 function openLevels() {
-  const grid = $("levelGrid"); grid.innerHTML = "";
-  for (let L = 1; L <= levelCap(); L++) {
+  const grid = $("levelGrid"), cap = levelCap(), H = cap * KARTE_STEP + 40;
+  grid.style.height = H + "px";
+  const pfad = bis => { let d = ""; for (let L = 1; L <= bis; L++) { const [x, y] = kartePunkt(L, cap); d += (L === 1 ? "M" : "L") + x.toFixed(1) + " " + y; } return d; };
+  grid.innerHTML = `<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${pfad(cap)}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 14" vector-effect="non-scaling-stroke"/>
+    <path d="${pfad(Math.min(state.level, cap))}" fill="none" stroke="#ffd34d" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 14" vector-effect="non-scaling-stroke"/></svg>`;
+  for (let L = 1; L <= cap; L++) {
+    const [x, y] = kartePunkt(L, cap), offen = L <= state.level, s = state.stars[L] || 0;
     const b = document.createElement("button"); b.className = "lv" + (L === state.level ? " cur" : "");
-    b.disabled = L > state.level; const s = state.stars[L] || 0;
-    b.innerHTML = `${L % 10 === 0 ? "👑" : ""}${L}<small>${L <= state.level ? "★".repeat(s) + "☆".repeat(3 - s) : "🔒"}</small>`;
+    b.style.left = x + "%"; b.style.top = y + "px"; b.disabled = !offen;
+    b.innerHTML = `${L % 10 === 0 ? '<span class="kr">👑</span>' : ""}${L}${offen ? (L < state.level ? `<small>${starsHtml(s)}</small>` : "") : '<span class="zu">🔒</span>'}`;
     b.onclick = () => openPre("adv", L);
     grid.appendChild(b);
   }
   const total = Object.values(state.stars).reduce((a, b) => a + b, 0);
-  $("levelNote").innerHTML = `<b>${total}</b> Sterne gesammelt. Räume das Feld leer, um das nächste Level freizuschalten.`;
+  $("levelNote").innerHTML = `${IMG["symbol-stern"] ? '<img class="coin-ico" src="grafik/symbol-stern.png" alt="">' : "⭐"} <b>${total}</b> Sterne gesammelt. Räume das Feld leer, um das nächste Level freizuschalten.`;
   showPanel("levelPanel");
   setTimeout(() => { const cur = grid.querySelector(".cur"); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "center" }); }, 0);
 }

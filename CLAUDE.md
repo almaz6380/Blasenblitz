@@ -16,8 +16,9 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
 `blasen-blitz/`). Hier geht es weiter, die Kopie in `brainstorm` wird nicht mehr gepflegt.
 
 **Noch nie geprüft:**
-- Spielgefühl auf echten Handys.
-- Schwierigkeit für Menschen. Bisher lief nur der Computer-Spieler, und der zielt perfekt.
+- Spielgefühl, Musik und Vibration auf echten Handys.
+- Schwierigkeit mit echten Menschen. Gemessen ist sie nur mit einem Computer-Spieler, der absichtlich ungenau zielt
+  (siehe „Messwerte“).
 - Online zwischen zwei echten Handys in verschiedenen Netzen.
 
 ## Feste Regeln (nicht verhandelbar)
@@ -36,8 +37,8 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
     Seed bauen.
 - **Kompatibel bleiben:**
   - Speicher-Präfix `bl_` und Schlüssel `mz_wallet` nicht ändern.
-  - Netz-Präfix `blasenblitz-v1-` nicht ändern. Ändert sich das Online-Protokoll unverträglich, die Versionsnummer
-    hochzählen.
+  - Netz-Präfix ist `blasenblitz-v2-` (`NET_PREFIX`). Ändert sich das Online-Protokoll oder der Spielkern
+    unverträglich, die Versionsnummer hochzählen. Sonst laufen alte und neue Fassung im Duell auseinander.
 - **Speicher:** `localStorage` immer in try/catch. Das Spiel muss auch ohne Speicher laufen.
 
 ## Dateien
@@ -65,7 +66,7 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
   Emoji. Ist ein Bild geladen, wird der Sprite-Speicher geleert.
   - `kugel-0` … `kugel-5`: Kugeln im Design „Glanz“. Münz- und Eis-Auflage werden darübergezeichnet.
   - `bombe`, `blitz`, `regenbogen`: Spezialkugeln in allen Designs und im Shop.
-  - `stein`: graue Müll-Kugeln im Duell.
+  - `stein`: graue Müll-Kugeln im Duell und Steine im Abenteuer.
   - `kanone`: dreht sich als Ganzes um die Kugelmitte. Die Shop-Farben (Gold, Neon, Lava) färbt `cannonImg()` ein,
     Silber ist das Original.
   - `symbol-*`: Menü-Knöpfe, Shop, Aufgaben, Münze (auch im Spiel oben rechts), Sterne im Ergebnis.
@@ -73,6 +74,9 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
   - `spiel.jpg`: Hintergrund in allen Spielmodi.
   - `knopf-*`, `fenster`: über CSS `border-image` (9-Teilung, Enden bleiben rund). Erst wenn alle sechs geladen sind,
     bekommt `<html>` die Klasse `gfx`, sonst bleibt die alte Flach-Optik.
+  - Vorbereitet, aber noch ohne Datei (Prompts 18–20): `farbbombe` (ganze Kugel), `kette` (Ring über der Kugel),
+    `krone` (über der Boss-Kugel, die Treffer-Punkte zeichnet das Spiel weiter selbst). Erst in `GRAFIK` eintragen,
+    wenn die Datei da ist, sonst meldet der Browser einen Ladefehler und `ui.test.js` schlägt an.
 - **Neue Datei:** in `GRAFIK` und in `SHELL` von `sw.js` eintragen und `VERSION` hochzählen.
 
 ## Spielkern (SIM-Block)
@@ -84,9 +88,21 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 | `Board` | Sechseck-Raster. Versetzte Reihen haben 10 statt 11 Plätze. `parity` merkt sich, welche Reihen versetzt sind. `pushRow` schiebt oben eine Reihe ein. `drops` = wie weit die Decke gesunken ist |
 | `trace(board, winkel)` | Flugbahn in 6-Punkte-Schritten mit Wandabprall. Liefert Punkte, Ziel-Zelle und Länge. Wird für den Schuss **und** die Zielhilfe benutzt, darum stimmen beide immer überein |
 | `snapCell` | Nächste freie Zelle, die an der Decke oder an einer Kugel hängt |
-| `levelParams(L)`, `SHAPES`, `fillBoard` | Level-Bau: Farben, Reihen, Form, Eis, Münzen, Fehlschuss-Grenze. Level `L` hat immer den Seed `1000 + L` |
+| `levelParams(L)`, `SHAPES`, `fillBoard` | Level-Bau: Farben, Reihen, Form, Eis, Stein (ab 8), Kette (ab 12), Münzen, Fehlschuss-Grenze, Boss (jedes 10. Level). Level `L` hat immer den Seed `1000 + L` |
 | `Game` | Eine Partie. `fire(a)`, `swap()`, `step()` (1/120 s), `resolve()` nach der Landung. Ereignisse landen in `events` |
-| `Bot` | Probiert Winkel in Schritten von 0,025 rad für die aktuelle und die nächste Kugel und bewertet die Landestelle. Läuft im Menü als Vorführung und in den Tests |
+| `Bot(seed, skill, aimErr)` | Probiert Winkel in Schritten von 0,025 rad für die aktuelle und die nächste Kugel und bewertet die Landestelle. `aimErr` verschiebt den Winkel zufällig (Mensch-Ersatz). Läuft im Menü als Vorführung, als Gegner im Computer-Duell und in den Tests |
+
+**Kugeln und Hindernisse:**
+- **Spezialkugeln** (`v.s`, Liste `SPECIALS`): `bomb`, `bolt`, `rainbow`, `farbbombe`. Die Farbbombe wählt die
+  Nachbarfarbe mit den meisten Kugeln im Feld und trifft alle Kugeln dieser Farbe.
+- **Stein** `{ k: GARB }`: platzt nicht, fällt, wenn nichts ihn hält. Bombe und Blitz räumen ihn weg.
+- **Kette** `v.chain`: hält wie die Decke (`Board.attached()` startet auch bei Ketten). Der erste Treffer sprengt die
+  Kette (Ereignis `unchain`), der zweite lässt die Kugel platzen.
+- **Boss** `v.boss` = Treffer bis zum Platzen (3). Jedes 10. Level hat 3 Boss-Kugeln in Reihe 1 und alle 20 s eine
+  neue Reihe. Gewonnen, sobald `Board.bosses()` 0 ist, auch wenn noch Kugeln liegen.
+- **Reihenfolge bei einem Treffer** (`hitCell`): Boss verliert einen Punkt, sonst Kette ab, sonst Eis knacken, sonst
+  weg.
+- **`Game.queue`:** Kugeln, die vor dem Zufall kommen (Booster Farbbombe als dritte Kugel).
 
 **Modi in `Game`:**
 - **`adv`:** Abenteuer, die Decke sinkt.
@@ -94,11 +110,20 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 - **`endless`** und **`demo`:** neue Reihen nach Zeit. Ist das Feld leer, kommen 3 neue Reihen.
 - **`duel`:** wie Endlos, dazu Müll vom Gegner.
 
-**Messwerte** (`sim.test.js`, Computer-Spieler mit perfektem Zielen):
-- Er schafft alle 30 Level.
-- Sterne: 2★ bei 19 Leveln, 3★ bei 11 Leveln.
-- Die Sterne-Schwellen liegen bei 30 und 45 Punkten pro Startkugel (`Game.stars()`).
-- Menschen werden deutlich schlechter abschneiden. Die Schwellen erst nach Rückmeldung vom User anpassen.
+**Messwerte** (`sim.test.js`):
+- **Perfekter Computer-Spieler:** schafft alle 30 Level. Sterne: 1★ 7, 2★ 15, 3★ 8.
+- **Mensch-Ersatz** (`Bot` mit Skill 0,2 und Zielfehler ±0,08 rad, 6 Seeds pro Level), Gewinnquote:
+
+  | Level | Quote | Ziel im Test |
+  | --- | --- | --- |
+  | 1–10 | 100 % | ≥ 90 % |
+  | 11–20 | 98 % | ≥ 70 % |
+  | 21–30 | 87 % | ≥ 55 % |
+  | 31–40 | 73 % | schwerer als 1–10 |
+
+- **Sterne-Schwellen:** `STAR2 = 38` und `STAR3 = 52` Punkte pro Startkugel (`Game.stars()`). Das ist etwa der
+  Mittelwert bzw. das beste Viertel des Mensch-Ersatzes.
+- **Ehrlich:** Das ist simuliert. Mit echten Menschen ist es noch nicht geprüft.
 
 ## Münzen (`Wallet`)
 - **Speicher:** gemeinsame Geldbörse in `localStorage["mz_wallet"]`.
@@ -116,10 +141,11 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 - **Tagesaufgaben:** 3 Stück pro Tag. Sie werden aus dem Datum gewählt, sind also für alle gleich. Der Tagesbonus
   beträgt 20 + 10 pro Tag in Folge, höchstens 70.
 - **Spielstände:** Spieleigene Stände liegen unter `bl_`: `level`, `stars`, `best`, `daily`, `boost`, `skins`,
-  `sound`, `duelWins`.
+  `sound`, `music`, `tut` (Anleitung gesehen), `fails` / `gift` (nach 2 Niederlagen im selben Level gibt es einmal
+  eine kostenlose Zielhilfe), `duelWins`.
 
 ## Online-Duell
-- **Verbinden:** Gastgeber-Code mit 4 Stellen oder Link `?join=CODE`. PeerJS-ID `blasenblitz-v1-<Code>`.
+- **Verbinden:** Gastgeber-Code mit 4 Stellen oder Link `?join=CODE`. PeerJS-ID `blasenblitz-v2-<Code>`.
   `?net=local` ersetzt PeerJS durch einen `BroadcastChannel`, für Tests.
 - **Kein Spielstand-Abgleich:** Beide rechnen ihr eigenes Feld aus demselben Seed. Nur der Gastgeber entscheidet die
   Runden.
@@ -136,22 +162,33 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
   | `again` | Gast → Gastgeber | Revanche |
   | `bye` | beide | verlassen |
 
+- **Gegen den Computer:** `makeBotOpponent(stufe)` ist ein Schein-Transport mit `send`, `tick` und `close`
+  (`bot: true`). Er spielt eine eigene `Game` mit `Bot` (Stufen in `BOT_STUFEN`: leicht, mittel, schwer) und
+  antwortet mit `atk`, `mini` und `over` wie ein Mensch. Der Rest des Duell-Ablaufs bleibt gleich. Münzen 20 / 5,
+  Siege zählen nicht zu `duelWins`.
 - **Angriffsstärke:** fallende Kugeln minus 2, +1 bei 6 oder mehr geplatzten Kugeln, +1 ab Combo 3, höchstens 8.
 - **Bekannte Grenzen:**
   - Kein TURN-Server, darum klappt die Verbindung nicht in jedem Netz.
   - Wechselt einer die App, pausiert nur sein Feld.
   - Kommen beide fast gleichzeitig unten an, entscheidet die Reihenfolge beim Gastgeber.
 
+## Oberfläche und Spielgefühl
+- **Ton:** WebAudio, keine Dateien. `blopp()` für das Platzen (Tonhöhe steigt mit der Combo), `MUSIK` ist eine
+  selbst erzeugte Schleife (`musicTick`, `updateMusic`). Der Ton-Knopf schaltet reihum: Ton + Musik → nur Ton → aus.
+- **Vibration:** `buzz()` über `navigator.vibrate`, nur wenn Ton an ist. Läuft nur auf Android.
+- **Platzen:** Teilchen `pop` mit Verzögerung nach Abstand zum Einschlag (Welle), dazu ein Ring an der Landestelle.
+- **Anleitung:** `app.tut` beim ersten Level 1 (Hand zum Zielen, dann Hinweis zum Tauschen).
+- **Level-Karte:** `openLevels()` baut einen geschwungenen Weg (`kartePunkt`), Level 1 unten. Die Klassen `.lv` und
+  `.lv.cur` braucht `ui.test.js`.
+- **Kopfzeile:** Name in einer Glas-Pille, Punkte darunter. Im Abenteuer zeigt `drawStarBar` den Weg zu 2★ und 3★.
+- **Zielhilfe:** leuchtende Punkte in der Kugelfarbe. Die Vorschau-Kugel an der Landestelle gibt es ohne Abprall
+  immer, mit Abprall nur mit dem Booster „Lange Zielhilfe“, damit der Booster seinen Wert behält.
+
 ## Nächste Schritte (nur nach Rückmeldung des Users)
-1. **Auf echten Handys testen:** GitHub Pages einschalten. Den User bitten, auf iPhone und Android zu spielen und das
-   Duell mit zwei Handys zu testen.
-2. **Schwierigkeit für Menschen einstellen:** Fehlschuss-Grenze, Farben pro Level, Sterne-Schwellen.
-3. **Mehr Inhalt:**
-   - Handgebaute Level.
-   - Weitere Spezialkugeln, z. B. eine Farbbombe, die eine ganze Farbe entfernt.
-   - Hindernisse wie Stein und Kette.
-   - Duell gegen den Computer.
-4. **Später, nur auf Anweisung:** Rangliste mit Fremden (braucht einen Server) oder Store-App.
+1. **Auf echten Handys testen:** Den User bitten, auf iPhone und Android zu spielen, das Duell mit zwei Handys zu
+   testen und zu sagen, ob es zu leicht oder zu schwer ist.
+2. **Grafik 18–20** einbauen, sobald der User sie schickt.
+3. **Später, nur auf Anweisung:** handgebaute Level, Rangliste mit Fremden (braucht einen Server) oder Store-App.
 
 ## Arbeitsweise
 - **Vor jedem Commit:**
