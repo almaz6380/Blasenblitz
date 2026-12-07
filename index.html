@@ -134,7 +134,7 @@
       <button class="btn alt" id="endlessBtn">♾️ Endlos</button>
       <button class="btn pink" id="dailyBtn">📅 Täglich</button>
     </div>
-    <button class="btn alt" id="duelBtn">👥 Online-Duell</button>
+    <button class="btn alt" id="duelBtn">👥 Duell</button>
     <div class="row">
       <button class="btn ghost" id="shopBtn">🛒 Shop</button>
       <button class="btn ghost" id="tasksBtn">✅ Aufgaben</button>
@@ -192,11 +192,13 @@
 
   <!-- Online-Duell -->
   <div class="panel hidden" id="lobbyPanel">
-    <div class="title">👥 Online-Duell</div>
+    <div class="title">👥 Duell</div>
     <div id="lobbyStart" style="display:flex;flex-direction:column;gap:9px">
       <div class="note">Ihr spielt gleichzeitig dasselbe Feld. Wer Kugeln fallen lässt oder Combos schafft, schickt dem anderen graue Kugeln. Wer zuerst unten ankommt, verliert die Runde. Zwei Runden gewinnen.</div>
       <button class="btn" id="hostBtn">Freund einladen</button>
       <div class="row"><input class="code" id="codeInput" inputmode="numeric" maxlength="4" placeholder="Code"><button class="btn alt small" id="joinBtn">Beitreten</button></div>
+      <div class="label" style="text-align:center;margin-top:6px">Oder gegen den Computer</div>
+      <div class="row"><button class="btn ghost" data-bot="leicht">Leicht</button><button class="btn ghost" data-bot="mittel">Mittel</button><button class="btn ghost" data-bot="schwer">Schwer</button></div>
     </div>
     <div id="lobbyHost" class="hidden" style="display:flex;flex-direction:column;gap:9px">
       <div class="label" style="text-align:center">Code für deinen Freund</div>
@@ -224,8 +226,12 @@
         <li><b>💣 Bombe:</b> sprengt alles im Umkreis.</li>
         <li><b>⚡ Blitz:</b> räumt die getroffene Reihe und die Landereihe ab.</li>
         <li><b>🌈 Regenbogen:</b> passt zu jeder Farbe.</li>
+        <li><b>🎨 Farbbombe:</b> entfernt jede Kugel der getroffenen Farbe im ganzen Feld.</li>
         <li><b>🧊 Eis:</b> braucht zwei Treffer.</li>
         <li><b>🪙 Münzkugel:</b> bringt 3 Münzen.</li>
+        <li><b>🪨 Stein:</b> platzt nie. Er fällt, wenn nichts mehr ihn hält, oder Bombe und Blitz räumen ihn weg.</li>
+        <li><b>⛓️ Kette:</b> hält alles fest wie die Decke. Der erste Treffer sprengt die Kette, der zweite die Kugel.</li>
+        <li><b>👑 Krone:</b> gibt es in Boss-Leveln (jedes 10. Level). Jede braucht 3 Treffer. Sind alle Kronen weg, ist das Level geschafft.</li>
         <li><b>Blitzleiste:</b> Der Ring um die Kanone füllt sich mit jeder abgeräumten Kugel. Ist er voll, kommt eine Spezialkugel.</li>
       </ul>
       <h3>Modi</h3>
@@ -233,7 +239,7 @@
         <li><b>Abenteuer:</b> Level freiräumen, bis zu 3 Sterne.</li>
         <li><b>Endlos:</b> Von oben kommen immer neue Reihen. Wie lange hältst du durch?</li>
         <li><b>Tages-Rätsel:</b> Jeden Tag ein Feld, für alle gleich, ein Versuch, 40 Schüsse.</li>
-        <li><b>Online-Duell:</b> gegen Freunde per Code oder Link.</li>
+        <li><b>Duell:</b> gegen Freunde per Code oder Link, oder zum Üben gegen den Computer (leicht, mittel, schwer).</li>
       </ul>
       <h3>Münzen</h3>
       <ul>
@@ -262,7 +268,7 @@ const MAX_ANGLE = 1.38;             // höchster Zielwinkel zur Senkrechten (rad
 const CHARGE_MAX = 40;              // so viele Kugeln abräumen ⇒ nächste Kugel ist eine Spezialkugel
 const GARB = -1;                    // graue Müllkugel (Duell)
 const NCOLORS = 6;
-const SPECIALS = ["bomb", "bolt", "rainbow"];
+const SPECIALS = ["bomb", "bolt", "rainbow", "farbbombe"];
 
 function mulberry32(a) {
   return function () {
@@ -292,16 +298,18 @@ class Board {
   each(fn) { for (let r = 0; r < this.rows.length; r++) for (let c = 0; c < this.ncols(r); c++) if (this.rows[r][c]) fn(this.rows[r][c], r, c); }
   count() { let n = 0; this.each(() => n++); return n; }
   colorsLeft() { const s = new Set(); this.each(b => { if (b.k >= 0) s.add(b.k); }); return [...s].sort((a, b) => a - b); }
+  bosses() { let n = 0; this.each(v => { if (v.boss > 0) n++; }); return n; }
   bottom() { let y = -1e9; this.each((b, r) => { y = Math.max(y, this.cy(r) + R); }); return y; }
   trim() { while (this.rows.length && this.rows[this.rows.length - 1].every(v => !v)) this.rows.pop(); }
   clone() {
     const b = new Board(); b.parity = this.parity; b.drops = this.drops;
     b.rows = this.rows.map(row => row.map(v => (v ? { ...v } : null))); return b;
   }
-  /** Alle Kugeln, die über Nachbarn mit der Decke verbunden sind. */
+  /** Alle Kugeln, die über Nachbarn mit der Decke oder einer Kette verbunden sind. */
   attached() {
     const seen = new Set(), st = [];
     if (this.rows[0]) for (let c = 0; c < this.ncols(0); c++) if (this.rows[0][c]) { seen.add(c); st.push([0, c]); }
+    this.each((v, r, c) => { if (v.chain && !seen.has(r * 16 + c)) { seen.add(r * 16 + c); st.push([r, c]); } }); // Ketten halten wie die Decke
     while (st.length) {
       const [r, c] = st.pop();
       for (const [a, b] of this.neighbors(r, c)) { const k = a * 16 + b; if (!seen.has(k) && this.get(a, b)) { seen.add(k); st.push([a, b]); } }
@@ -373,7 +381,7 @@ function trace(b, a) {
   return { pts, r, c, len, bounces: pts.length - 2 };
 }
 
-/* Level-Bau: Formen, Farben, Eis- und Münzkugeln. */
+/* Level-Bau: Formen, Farben, Eis-, Münz-, Stein- und Kettenkugeln, Boss-Level. */
 const SHAPES = [
   () => true,                                                         // volle Wand
   (r, c, n, rows) => Math.abs(c - (n - 1) / 2) <= (rows - r) * 0.8 + 1, // Trichter
@@ -389,6 +397,9 @@ function levelParams(L) {
     ice: L >= 5 ? Math.min(0.04 + L * 0.004, 0.14) : 0,
     coin: 0.04,
     shape: L <= 2 ? 0 : L % SHAPES.length,
+    stone: L >= 8 ? Math.min(0.015 + (L - 8) * 0.002, 0.06) : 0,
+    chain: L >= 12 ? Math.min(0.02 + (L - 12) * 0.002, 0.06) : 0,
+    boss: L % 10 === 0 ? 3 : 0,
     missLimit: L <= 5 ? 8 : L <= 14 ? 7 : L <= 24 ? 6 : 5,
   };
 }
@@ -401,7 +412,13 @@ function fillBoard(b, rng, p) {
     if (rng() < 0.35) { const src = rng() < 0.5 ? left || up : up || left; if (src && src.k >= 0) k = src.k; }
     const v = { k };
     if (rng() < (p.ice || 0)) v.ice = 1; else if (rng() < (p.coin || 0)) v.coin = 1;
+    if (p.stone && r >= 1 && rng() < p.stone) { b.set(r, c, { k: GARB }); continue; }  // Stein nie in Reihe 0, sonst bliebe er ewig hängen
+    if (p.chain && rng() < p.chain) { v.chain = 1; delete v.ice; }
     b.set(r, c, v);
+  }
+  if (p.boss) { // Kronen-Kugeln: drei Treffer, gleichmäßig verteilt in Reihe 1
+    const r = Math.min(1, p.rows - 1), n = b.ncols(r);
+    for (const c of [1, Math.floor(n / 2), n - 2]) b.set(r, c, { k: Math.floor(rng() * p.colors), boss: p.boss });
   }
   b.dropFloating(); b.trim();
 }
@@ -423,14 +440,17 @@ class Game {
     fillBoard(this.b, this.rng, p);
     this.n0 = this.b.count();
     this.shotsLeft = this.mode === "daily" ? 40 : Infinity;
-    this.pushEvery = this.mode === "endless" || this.mode === "demo" ? 14 : this.mode === "duel" ? 18 : 0;
+    this.pushEvery = this.mode === "endless" || this.mode === "demo" ? 14 : this.mode === "duel" ? 18 : p.boss ? 20 : 0;
     this.pushT = this.pushEvery;
+    this.queue = [];
     this.cur = this.pick(); this.next = this.pick();
     const bo = o.boost || {};
     if (bo.rainbow) this.next = { s: "rainbow" };
     if (bo.bomb) this.cur = { s: "bomb" };
+    if (bo.farbbombe) this.queue.push({ s: "farbbombe" });
   }
   pick() {
+    if (this.queue && this.queue.length) return this.queue.shift();
     const left = this.b.colorsLeft(), arr = left.length ? left : Array.from({ length: this.colors }, (_, i) => i);
     return { k: arr[Math.floor(this.rng() * arr.length)] };
   }
@@ -473,7 +493,7 @@ class Game {
       this.pushT -= DT;
       if (this.pushT <= 0 && !this.shot) {
         this.b.pushRow(this.randRow(0)); this.events.push({ e: "push" });
-        this.pushT = this.mode === "duel" ? Math.max(7, 18 - this.t / 15) : Math.max(6, 14 - this.t / 20);
+        this.pushT = this.mode === "duel" ? Math.max(7, 18 - this.t / 15) : this.p.boss ? 20 : Math.max(6, 14 - this.t / 20);
         this.checkLose();
       }
     }
@@ -484,15 +504,38 @@ class Game {
     const s = this.shot, b = this.b, { r, c } = s.tr; this.shot = null;
     const removed = [];
     const take = (a, q) => { const v = b.get(a, q); if (v) { removed.push({ r: a, c: q, x: b.cx(a, q), y: b.cy(a), v }); b.rows[a][q] = null; } };
+    // Treffer auf eine Kugel: Krone verliert ein Leben, Kette und Eis brechen zuerst, sonst platzt sie
+    const hitCell = (a, q) => {
+      const v = b.get(a, q); if (!v) return;
+      const x = b.cx(a, q), y = b.cy(a);
+      if (v.boss > 0) { v.boss--; this.events.push({ e: "bosshit", x, y, left: v.boss }); if (v.boss === 0) take(a, q); }
+      else if (v.chain) { v.chain = 0; this.events.push({ e: "unchain", x, y }); }
+      else if (v.ice) { v.ice = 0; this.events.push({ e: "crack", x, y }); }
+      else take(a, q);
+    };
+    // Bombe und Blitz sprengen Eis und Ketten gleich mit, Kronen verlieren nur ein Leben
+    const blast = (a, q) => { const v = b.get(a, q); if (v && v.boss > 0) hitCell(a, q); else take(a, q); };
     const x0 = b.cx(r, c), y0 = b.cy(r);
     let k = s.k;
     if (s.s) this.specialsUsed++;
     if (s.s === "bomb") {
-      b.each((v, a, q) => { if ((b.cx(a, q) - x0) ** 2 + (b.cy(a) - y0) ** 2 <= (6 * R + 2) ** 2) take(a, q); });
+      b.each((v, a, q) => { if ((b.cx(a, q) - x0) ** 2 + (b.cy(a) - y0) ** 2 <= (6 * R + 2) ** 2) blast(a, q); });
       this.events.push({ e: "bomb", x: x0, y: y0 });
     } else if (s.s === "bolt") {
-      for (const a of [r, r - 1]) if (a >= 0) for (let q = 0; q < b.ncols(a); q++) take(a, q);
+      for (const a of [r, r - 1]) if (a >= 0) for (let q = 0; q < b.ncols(a); q++) blast(a, q);
       this.events.push({ e: "bolt", r, y: y0, y1: r > 0 ? b.cy(r - 1) : y0 });
+    } else if (s.s === "farbbombe") {
+      // Farbe des Nachbarn mit der größten Gruppe, dann jede Kugel dieser Farbe im Feld
+      let bestK = -1, bestN = 0;
+      for (const [a, q] of b.neighbors(r, c)) {
+        const v = b.get(a, q); if (!v || v.k < 0) continue;
+        let n = 0; b.each(w => { if (w.k === v.k) n++; });
+        if (n > bestN) { bestN = n; bestK = v.k; }
+      }
+      if (bestK < 0) bestK = this.pick().k;
+      const cells = []; b.each((v, a, q) => { if (v.k === bestK) cells.push([a, q]); });
+      for (const [a, q] of cells) hitCell(a, q);
+      this.events.push({ e: "farbbombe", x: x0, y: y0, k: bestK });
     } else {
       if (s.s === "rainbow") {
         let bestK = -1, bestN = 0;
@@ -506,12 +549,7 @@ class Game {
       }
       b.set(r, c, { k });
       const g = b.group(r, c, k);
-      if (g.length >= 3) {
-        for (const [a, q] of g) {
-          const v = b.get(a, q);
-          if (v.ice) { v.ice = 0; this.events.push({ e: "crack", x: b.cx(a, q), y: b.cy(a) }); } else take(a, q);
-        }
-      } else this.events.push({ e: "stick", x: x0, y: y0, r, c });
+      if (g.length >= 3) { for (const [a, q] of g) hitCell(a, q); } else this.events.push({ e: "stick", x: x0, y: y0, r, c });
     }
     const fallen = b.dropFloating();
     const n = removed.length + fallen.length, hit = n > 0;
@@ -542,6 +580,9 @@ class Game {
     }
     b.trim();
     if (this.mode === "daily") this.shotsLeft--;
+    if (this.p.boss && b.bosses() === 0) { // Boss-Level: alle Kronen weg ⇒ gewonnen, übrige Kugeln bringen Bonus
+      this.score += 500 + b.count() * 10; this.over = true; this.won = true; this.events.push({ e: "clear", boss: true }); return;
+    }
     if (b.count() === 0) {
       if (this.mode === "adv" || this.mode === "daily") {
         if (this.mode === "daily") this.score += this.shotsLeft * 50;
@@ -568,27 +609,43 @@ class Game {
 
 /* Computer-Spieler (Menü-Hintergrund und Tests): probiert Winkel aus und bewertet die Landestelle. */
 class Bot {
-  constructor(seed, skill = 1) { this.rng = mulberry32(seed); this.skill = skill; }
+  /** skill 0…1: wie gut er die Schüsse auswählt; aimErr: größter Zielfehler in rad (Mensch ≈ 0,04). */
+  constructor(seed, skill = 1, aimErr = 0) { this.rng = mulberry32(seed); this.skill = skill; this.aimErr = aimErr; }
   evalShot(g, ball, a) {
     const tr = trace(g.b, a), b = g.b.clone(), { r, c } = tr;
-    let removed = 0;
-    if (ball.s === "bomb") { b.each((v, x, q) => { if ((b.cx(x, q) - b.cx(r, c)) ** 2 + (b.cy(x) - b.cy(r)) ** 2 <= (6 * R + 2) ** 2) { b.rows[x][q] = null; removed++; } }); }
-    else if (ball.s === "bolt") { for (const x of [r, r - 1]) if (x >= 0) for (let q = 0; q < b.ncols(x); q++) if (b.get(x, q)) { b.rows[x][q] = null; removed++; } }
+    let removed = 0, boss = 0;
+    // wie Game.resolve: Krone verliert ein Leben, Kette/Eis brechen, sonst weg
+    const hit = (x, q, hard) => {
+      const v = b.get(x, q); if (!v) return;
+      if (v.boss > 0) { boss++; if (--v.boss === 0) { b.rows[x][q] = null; removed++; } }
+      else if (!hard && v.chain) v.chain = 0;
+      else if (!hard && v.ice) v.ice = 0;
+      else { b.rows[x][q] = null; removed++; }
+    };
+    if (ball.s === "bomb") { b.each((v, x, q) => { if ((b.cx(x, q) - b.cx(r, c)) ** 2 + (b.cy(x) - b.cy(r)) ** 2 <= (6 * R + 2) ** 2) hit(x, q, true); }); }
+    else if (ball.s === "bolt") { for (const x of [r, r - 1]) if (x >= 0) for (let q = 0; q < b.ncols(x); q++) hit(x, q, true); }
+    else if (ball.s === "farbbombe") {
+      let k = -1, best = 0;
+      for (const [x, q] of b.neighbors(r, c)) { const v = b.get(x, q); if (v && v.k >= 0) { let n = 0; b.each(w => { if (w.k === v.k) n++; }); if (n > best) { best = n; k = v.k; } } }
+      const cells = []; b.each((v, x, q) => { if (v.k === k) cells.push([x, q]); });
+      for (const [x, q] of cells) hit(x, q, false);
+    }
     else {
       let k = ball.k, best = -1;
       if (ball.s === "rainbow") for (const [x, q] of b.neighbors(r, c)) { const v = b.get(x, q); if (v && v.k >= 0) { b.set(r, c, { k: v.k }); const n = b.group(r, c, v.k).length; b.rows[r][c] = null; if (n > best) { best = n; k = v.k; } } }
       if (k === undefined) k = 0;
       b.set(r, c, { k });
       const grp = b.group(r, c, k);
-      if (grp.length >= 3) { for (const [x, q] of grp) { const v = b.get(x, q); if (v.ice) v.ice = 0; else { b.rows[x][q] = null; removed++; } } }
+      if (grp.length >= 3) { for (const [x, q] of grp) hit(x, q, false); }
       else {
         // kein Treffer: lieber neben gleiche Farbe und möglichst weit oben
         let same = 0; for (const [x, q] of b.neighbors(r, c)) { const v = b.get(x, q); if (v && v.k === k) same++; }
         return { a, score: same * 12 - r * 1.5 - (b.cy(r) + R > LOSE_Y - ROWH ? 80 : 0) };
       }
     }
-    const fallen = b.dropFloating().length;
-    return { a, score: 100 + removed * 10 + fallen * 25 };
+    const fallen = b.dropFloating();
+    const bossFell = fallen.filter(o => o.v.boss > 0).length;
+    return { a, score: 100 + removed * 10 + fallen.length * 25 + boss * 60 + bossFell * 200 };
   }
   think(g) {
     let best = { score: -1e9, a: 0, swap: false };
@@ -602,6 +659,7 @@ class Bot {
         if (e.score > best.score) best = { ...e, swap };
       }
     }
+    if (this.aimErr) best.a += (this.rng() * 2 - 1) * this.aimErr;
     return best;
   }
 }
@@ -615,7 +673,7 @@ class Bot {
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const LOCAL_NET = params.get("net") === "local";        // Test-Verbindung zwischen zwei Tabs, ohne Internet
-const NET_PREFIX = "blasenblitz-v1-";
+const NET_PREFIX = "blasenblitz-v2-";   // v2: Spielkern mit Farbbombe, Kette, Krone (v1 würde im Duell auseinanderlaufen)
 const PEER_URL = "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
 
 const store = {
@@ -682,6 +740,7 @@ const Wallet = (() => {
 const BOOSTERS = [
   { id: "bomb", icon: "💣", name: "Start-Bombe", price: 40, desc: "Die erste Kugel ist eine Bombe." },
   { id: "rainbow", icon: "🌈", name: "Regenbogen", price: 40, desc: "Die zweite Kugel passt zu jeder Farbe." },
+  { id: "farbbombe", icon: "🎨", name: "Farbbombe", price: 60, desc: "Die dritte Kugel entfernt eine ganze Farbe." },
   { id: "aim", icon: "🎯", name: "Lange Zielhilfe", price: 30, desc: "Zeigt die ganze Flugbahn und die Landestelle." },
 ];
 const SKINS = [
@@ -806,7 +865,7 @@ function ballSprite(v, skin) {
     gloss(g, "#7d7690", "#c9c2d8", "#3b3548");
     g.strokeStyle = "rgba(30,24,44,0.75)"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-12, -14); g.lineTo(-2, -2); g.lineTo(-8, 8); g.moveTo(-2, -2); g.lineTo(10, 4); g.lineTo(14, 14); g.stroke();
   });
-  return sprite(`${skin}:${v.k}:${v.ice ? 1 : 0}:${v.coin ? 1 : 0}`, g => {
+  return sprite(`${skin}:${v.k}:${v.ice ? 1 : 0}:${v.coin ? 1 : 0}:${v.chain ? 1 : 0}:${v.boss || 0}`, g => {
     if (skin === "glanz" && IMG["kugel-" + v.k]) g.drawImage(IMG["kugel-" + v.k], -R, -R, 2 * R, 2 * R);
     else drawBallArt(g, v.k, skin);
     if (v.coin) {
@@ -820,7 +879,30 @@ function ballSprite(v, skin) {
       for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; g.moveTo(Math.cos(a) * 6, Math.sin(a) * 6); g.lineTo(Math.cos(a) * 20, Math.sin(a) * 20); }
       g.stroke();
     }
+    if (v.chain) drawChain(g);
+    if (v.boss > 0) drawCrown(g, v.boss);
   });
+}
+/** Kettenglieder als Ring um die Kugel. */
+function drawChain(g) {
+  g.save(); g.lineWidth = 4;
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2;
+    g.save(); g.translate(Math.cos(a) * (R - 5), Math.sin(a) * (R - 5)); g.rotate(a + (i % 2 ? Math.PI / 2 : 0));
+    g.strokeStyle = "#3b3548"; g.beginPath(); g.ellipse(0, 0, 7, 4, 0, 0, 7); g.stroke();
+    g.strokeStyle = "#d9d4e6"; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 0, 7, 4, 0, 0, 7); g.stroke(); g.lineWidth = 4;
+    g.restore();
+  }
+  g.restore();
+}
+/** Goldene Krone und Lebenspunkte für Boss-Kugeln. */
+function drawCrown(g, hp) {
+  g.save();
+  g.fillStyle = "#ffd34d"; g.strokeStyle = "#7a4d00"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-16, 6); g.lineTo(-18, -12); g.lineTo(-8, -3); g.lineTo(0, -16); g.lineTo(8, -3); g.lineTo(18, -12); g.lineTo(16, 6); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = "#ff4d6d"; g.beginPath(); g.arc(0, -1, 3, 0, 7); g.fill();
+  for (let i = 0; i < 3; i++) { g.fillStyle = i < hp ? "#fff" : "rgba(0,0,0,0.45)"; g.beginPath(); g.arc(-12 + i * 12, 17, 4.5, 0, 7); g.fill(); }
+  g.restore();
 }
 function specialSprite(s) {
   return sprite("sp:" + s, g => {
@@ -831,6 +913,12 @@ function specialSprite(s) {
       g.fillStyle = "#ffd34d"; g.beginPath(); g.arc(23, -R + 2, 5, 0, 7); g.fill(); g.fillStyle = "#ff6a3c"; g.beginPath(); g.arc(23, -R + 2, 2.5, 0, 7); g.fill();
       g.fillStyle = "#ff5a6e"; g.font = "bold 22px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("✸", 0, 3);
     } else if (s === "bolt" && IMG.blitz) g.drawImage(IMG.blitz, -R * 1.05, -R * 1.05, 2.1 * R, 2.1 * R);
+    else if (s === "farbbombe" && IMG.farbbombe) g.drawImage(IMG.farbbombe, -R, -R, 2 * R, 2 * R);
+    else if (s === "farbbombe") {
+      gloss(g, "#2a1d48", "#6a568f", "#0e0b14"); shine(g);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2; g.fillStyle = COLORS[i][0]; g.beginPath(); g.arc(Math.cos(a) * 16, Math.sin(a) * 16, 6, 0, 7); g.fill(); }
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+    }
     else if (s !== "bolt" && IMG.regenbogen) g.drawImage(IMG.regenbogen, -R, -R, 2 * R, 2 * R);
     else if (s === "bolt") {
       gloss(g, "#2a4bd8", "#a9b9ff", "#0d1b66"); shine(g);
@@ -911,6 +999,12 @@ function fx(e) {
   else if (e.e === "bomb") { burst(FX + e.x, FY + e.y, "#ff9f1c", 30, 520); app.shake = 0.35; if (vol) noise(0.45, 0.35); }
   else if (e.e === "bolt") { app.flash = 0.25; burst(FX + W / 2, FY + e.y, "#ffe14d", 24, 600); if (vol) { tone(900, 0.25, "sawtooth", 0.07, -700); noise(0.15, 0.15); } }
   else if (e.e === "rainbow") { if (vol) jingle([660, 880, 1100], 0.05, "sine"); }
+  else if (e.e === "farbbombe") { const c = e.k >= 0 ? COLORS[e.k][0] : "#fff"; app.flash = 0.15; burst(FX + e.x, FY + e.y, c, 30, 560); app.shake = 0.25; if (vol) { jingle([523, 784, 1046, 1568], 0.04, "sine"); noise(0.25, 0.15); } }
+  else if (e.e === "unchain") { burst(FX + e.x, FY + e.y, "#d9d4e6", 10, 220); if (vol) { tone(1800, 0.05, "square", 0.05); tone(1200, 0.08, "square", 0.04, 0, 0.04); } }
+  else if (e.e === "bosshit") {
+    burst(FX + e.x, FY + e.y, "#ffd34d", 16, 380); app.shake = 0.2;
+    if (!demo) { floatText(FX + e.x, FY + e.y - 30, e.left ? `Krone −1` : "Krone geknackt!", "#ffd34d", 34); tone(e.left ? 330 : 660, 0.25, "square", 0.07, e.left ? -80 : 300); }
+  }
   else if (e.e === "crack") { burst(FX + e.x, FY + e.y, "#d8f3ff", 6, 180); if (vol) tone(1500, 0.06, "square", 0.04); }
   else if (e.e === "stick") { if (vol) tone(180, 0.05, "triangle", 0.07); }
   else if (e.e === "charged") { if (!demo) { floatText(CW / 2, FY + SHOOT_Y - 110, "Spezialkugel bereit!", "#4dd8ff", 34); jingle([523, 659, 784, 1046], 0.06); } }
@@ -918,7 +1012,7 @@ function fx(e) {
   else if (e.e === "push") { if (vol) tone(150, 0.2, "triangle", 0.07, -40); }
   else if (e.e === "garbage") { app.shake = 0.2; if (!demo) { floatText(CW / 2, FY + 300, `+${e.n} graue Kugeln!`, "#c9c2d8", 38); tone(110, 0.3, "square", 0.06, -30); } }
   else if (e.e === "atk") { if (app.net) app.net.send({ k: "atk", n: e.n }); floatText(CW / 2, FY + 560, `Angriff ×${e.n}!`, "#ff7ab8", 40); if (vol) jingle([392, 523, 784], 0.05, "square"); }
-  else if (e.e === "clear") { if (!demo) { floatText(CW / 2, FY + 420, "Feld leer!", "#3ddc84", 56); jingle([523, 659, 784, 1046, 1318], 0.08); } }
+  else if (e.e === "clear") { if (!demo) { floatText(CW / 2, FY + 420, e.boss ? "Boss besiegt!" : "Feld leer!", "#3ddc84", 56); jingle([523, 659, 784, 1046, 1318], 0.08); } }
   else if (e.e === "lose" || e.e === "out") { if (vol) jingle([392, 330, 262, 196], 0.12, "sawtooth"); }
 }
 
@@ -1044,13 +1138,14 @@ function drawHud(g) {
   text(g.score.toLocaleString("de-DE"), app.mode === "duel" ? 290 : CW / 2, 92, 52, "#fff", "center", 900);
   if (g.streak >= 2) text(`Combo ×${Math.min(1 + (g.streak - 1) * 0.5, 4).toFixed(1).replace(".0", "")}`, app.mode === "duel" ? 290 : CW / 2, 132, 22, "#ffd34d");
   if (app.mode === "daily") text(`🎯 ${g.shotsLeft} Schüsse`, 24, 128, 22, "#ff7ab8", "left");
-  if (app.mode === "adv") text("★".repeat(state.stars[g.level] || 0) || "", 24, 128, 22, "#ffd34d", "left");
+  if (app.mode === "adv" && g.p.boss) text(`👑 Boss · noch ${g.b.bosses()} ${g.b.bosses() === 1 ? "Krone" : "Kronen"}`, 24, 128, 22, "#ffd34d", "left");
+  else if (app.mode === "adv") text("★".repeat(state.stars[g.level] || 0) || "", 24, 128, 22, "#ffd34d", "left");
   if (app.mode === "endless") text(`Rekord ${state.best.toLocaleString("de-DE")}`, 24, 128, 20, "#b3a9cc", "left", 700);
   if (app.mode === "duel") {
     const d = app.duel, me = app.role === "host" ? 0 : 1;
     drawMini(d.opp, CW - 100, 14, 0.12);
     text(`${d.score[me]} : ${d.score[1 - me]}`, 470, 60, 40, "#fff", "center", 900);
-    text("Du · Freund", 470, 96, 18, "#b3a9cc", "center", 700);
+    text(app.net && app.net.bot ? "Du · Computer" : "Du · Freund", 470, 96, 18, "#b3a9cc", "center", 700);
     if (d.opp) text(`${(d.oppScore || 0).toLocaleString("de-DE")}`, CW - 52, 134, 16, "#ff7ab8", "center", 700);
   } else {
     const c = Wallet.coins() + g.coins;
@@ -1158,7 +1253,7 @@ function refreshMenu() {
   $("endlessBtn").innerHTML = ico("symbol-endlos", "♾️") + (state.best ? ` ${state.best.toLocaleString("de-DE")}` : " Endlos");
   const dd = state.daily.day === todayStr();
   $("dailyBtn").innerHTML = ico("symbol-taeglich", "📅") + (dd ? ` ${state.daily.score.toLocaleString("de-DE")}` : " Täglich");
-  $("duelBtn").innerHTML = ico("symbol-duell", "👥") + " Online-Duell";
+  $("duelBtn").innerHTML = ico("symbol-duell", "👥") + " Duell";
   $("shopBtn").innerHTML = ico("symbol-shop", "🛒") + " Shop";
   const open = Wallet.tasks().filter(t => t.prog >= t.n && !t.claimed).length + (Wallet.bonusOpen() ? 1 : 0);
   $("tasksBtn").innerHTML = ico("symbol-aufgaben", open ? "🎁" : "✅") + " Aufgaben" + (open ? ` <b class="badge">${open}</b>` : "");
@@ -1184,7 +1279,7 @@ function openLevels() {
   for (let L = 1; L <= levelCap(); L++) {
     const b = document.createElement("button"); b.className = "lv" + (L === state.level ? " cur" : "");
     b.disabled = L > state.level; const s = state.stars[L] || 0;
-    b.innerHTML = `${L}<small>${L <= state.level ? "★".repeat(s) + "☆".repeat(3 - s) : "🔒"}</small>`;
+    b.innerHTML = `${L % 10 === 0 ? "👑" : ""}${L}<small>${L <= state.level ? "★".repeat(s) + "☆".repeat(3 - s) : "🔒"}</small>`;
     b.onclick = () => openPre("adv", L);
     grid.appendChild(b);
   }
@@ -1411,6 +1506,42 @@ function makeTransport(code, role) {
   })();
   return t;
 }
+/* Duell gegen den Computer: tut so, als wäre er eine Verbindung, und spielt sein eigenes Feld.
+   Der ganze Duell-Ablauf (onNet, decideRound, Revanche) bleibt dadurch unverändert. */
+const BOT_STUFEN = {
+  leicht: { skill: 0.35, wait: 1.6, err: 0.05 },
+  mittel: { skill: 0.6, wait: 1.1, err: 0.03 },
+  schwer: { skill: 0.85, wait: 0.8, err: 0.012 },
+};
+function makeBotOpponent(stufe) {
+  const cfg = BOT_STUFEN[stufe] || BOT_STUFEN.mittel;
+  const t = { open: true, bot: true, stufe, onmessage: null, g: null, ai: null, wait: 0, acc: 0, miniT: 0, sentOver: false, paused: true, closed: false };
+  const reply = m => setTimeout(() => { if (!t.closed && t.onmessage) t.onmessage(m); }, 0);
+  t.close = () => { t.closed = true; };
+  t.send = m => {
+    if (m.k === "start") {
+      t.g = new Game({ mode: "duel", seed: m.seed }); t.ai = new Bot((m.seed ^ 0x5bd1e995) >>> 0, cfg.skill, cfg.err);
+      t.wait = cfg.wait; t.acc = 0; t.sentOver = false; t.paused = false;
+    } else if (m.k === "atk") { if (t.g && !t.g.over) t.g.addGarbage(m.n); }
+    else if (m.k === "round") t.paused = true;
+  };
+  t.tick = dt => {
+    const g = t.g, d = app.duel;
+    if (!g || t.paused || t.closed || !d || d.count > 0 || d.decided) return;
+    if (!g.over && !g.shot) { t.wait -= dt; if (t.wait <= 0) { const m = t.ai.think(g); if (m.swap) g.swap(); g.fire(m.a); t.wait = cfg.wait * (0.8 + Math.random() * 0.4); } }
+    t.acc += dt;
+    while (t.acc >= DT) { t.acc -= DT; g.step(); for (const e of g.events) if (e.e === "atk") reply({ k: "atk", n: e.n }); g.events.length = 0; }
+    t.miniT -= dt; if (t.miniT <= 0) { t.miniT = 0.5; reply({ k: "mini", m: g.mini(), s: g.score }); }
+    if (g.over && !t.sentOver) { t.sentOver = true; reply({ k: "over", s: g.score }); }
+  };
+  return t;
+}
+function startBotDuel(stufe) {
+  initAudio(); closeNet();
+  app.role = "host"; app.code = "";
+  app.net = makeBotOpponent(stufe); app.net.onmessage = onNet;
+  startDuelMatch();
+}
 function lobbyStatus(msg, err) { const s = $("lobbyStatus"); s.textContent = msg; s.className = "status" + (err ? " err" : ""); }
 function openLobby() {
   $("lobbyStart").classList.remove("hidden"); $("lobbyHost").classList.add("hidden"); lobbyStatus("");
@@ -1498,14 +1629,16 @@ function applyRound(w, score, final) {
 }
 function finishDuel(won) {
   app.endShown = true; $("quitBtn").classList.add("hidden");
-  const coins = won ? 40 : 10;
-  Wallet.add(coins, "Duell"); if (won) { Wallet.progress("win", 1); state.duelWins++; saveState(); }
+  const bot = !!(app.net && app.net.bot), coins = bot ? (won ? 20 : 5) : won ? 40 : 10;
+  Wallet.add(coins, bot ? "Duell gegen Computer" : "Duell");
+  if (won) { Wallet.progress("win", 1); if (!bot) state.duelWins++; saveState(); }
   const d = app.duel, me = app.role === "host" ? 0 : 1;
   d.banner = "";
-  $("endTitle").innerHTML = won ? `<span class="win">Du hast das Duell gewonnen!</span>` : `<span class="lose">Dein Freund war diesmal besser</span>`;
+  const gegner = bot ? "Der Computer" : "Dein Freund";
+  $("endTitle").innerHTML = won ? `<span class="win">Du hast das Duell gewonnen!</span>` : `<span class="lose">${gegner} war diesmal besser</span>`;
   $("endStars").textContent = won ? "🏆" : "🤝"; $("endStars").classList.remove("hidden");
   $("endScore").textContent = `${d.score[me]} : ${d.score[1 - me]}`;
-  $("endNote").innerHTML = `<b class="coin">+${coins} ${coinIco()}</b> · Duell-Siege insgesamt: ${state.duelWins}`;
+  $("endNote").innerHTML = `<b class="coin">+${coins} ${coinIco()}</b> · ` + (bot ? `Stufe ${app.net.stufe}` : `Duell-Siege insgesamt: ${state.duelWins}`);
   $("endMain").textContent = "Revanche"; $("endMain").onclick = () => {
     if (!app.net) return toMenu("Verbindung getrennt.");
     if (app.role === "host") startDuelMatch(); else { app.net.send({ k: "again" }); $("endNote").textContent = "Warte auf deinen Freund …"; }
@@ -1533,7 +1666,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; acc += dt;
   const g = app.g;
   if (g) {
-    if (app.mode === "duel") duelTick(dt);
+    if (app.mode === "duel") { if (app.net && app.net.tick) app.net.tick(dt); duelTick(dt); }
     const running = !(app.mode === "duel" && app.duel && (app.duel.count > 0 || app.duel.decided));
     // Zielen mit Pfeiltasten
     if (playing()) {
@@ -1587,6 +1720,7 @@ $("quitBtn").onclick = () => {
   toMenu();
 };
 $("hostBtn").onclick = () => hostGame();
+for (const b of document.querySelectorAll("[data-bot]")) b.onclick = () => startBotDuel(b.dataset.bot);
 $("joinBtn").onclick = () => joinGame($("codeInput").value);
 $("codeInput").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("codeInput").value); });
 $("lobbyBack").onclick = () => { closeNet(); toMenu(); };

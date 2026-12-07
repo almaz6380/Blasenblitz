@@ -116,6 +116,25 @@ fs.mkdirSync(shots, { recursive: true });
   check(kept.c === c0 && kept.lv === 2 && kept.skin === "gesicht" && kept.raw, `Nach Neuladen: ${kept.c} Münzen, Level ${kept.lv}, Design ${kept.skin}`);
   check(await page.evaluate(s => BL.app.g && true, seed1), "Vorführ-Spiel läuft im Menü");
 
+  // Boss-Level: drei Kronen, Anzeige oben
+  await page.evaluate(() => BL.startGame("adv", 10));
+  await page.waitForTimeout(500);
+  check(await page.evaluate(() => BL.app.g.b.bosses()) === 3, "Boss-Level 10 hat drei Kronen");
+  await shot("10-boss");
+  await page.click("#quitBtn");
+
+  // Duell gegen den Computer
+  await page.click("#duelBtn");
+  await page.click('[data-bot="schwer"]');
+  await page.waitForTimeout(9000);
+  const duel = await page.evaluate(() => ({ bot: BL.app.net && BL.app.net.bot, shots: BL.app.net && BL.app.net.g ? BL.app.net.g.shots : 0, opp: !!(BL.app.duel && BL.app.duel.opp), mode: BL.app.mode }));
+  check(duel.bot && duel.mode === "duel" && duel.shots >= 3 && duel.opp, `Duell gegen den Computer läuft (Computer: ${duel.shots} Schüsse, Feld sichtbar: ${duel.opp})`);
+  await shot("11-duell-computer");
+  await page.evaluate(() => { BL.app.g.over = true; });   // eigene Runde verlieren
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => BL.app.duel.score[1]) === 1, "Computer gewinnt die Runde, wenn du unten ankommst");
+  await page.click("#quitBtn");
+
   check(errors.length === 0, `Keine Konsolenfehler${errors.length ? ": " + errors.join("; ") : ""}`);
   console.log(`Screenshots: ${shots}`);
   await browser.close();

@@ -82,9 +82,53 @@ const check = (ok, msg) => { console.log(`${ok ? "OK  " : "FAIL"} ${msg}`); if (
   check(!q.b.get(0, 4) && !q.b.get(0, 6), "Regenbogen nimmt die passende Farbe an und lässt sie platzen");
 }
 
+// 5b) Neue Kugeln: Farbbombe, Stein, Kette, Krone
+{
+  const g = new Game({ mode: "adv", seed: 6, level: 1 });
+  g.b = new Board();
+  for (let c = 0; c < 11; c++) g.b.set(0, c, { k: c === 5 ? 9 : c % 2 ? 1 : 2 });  // Reihe 0: abwechselnd 1 und 2
+  g.b.set(0, 5, null); g.b.set(1, 3, { k: 1 }); g.b.set(2, 3, { k: 1 });
+  const count = k => { let n = 0; g.b.each(v => { if (v.k === k) n++; }); return n; };
+  const before2 = count(2);
+  g.cur = { s: "farbbombe" }; g.fire(0); while (g.shot) g.step();
+  const ev = g.events.find(e => e.e === "farbbombe");
+  check(ev && ev.k === 2 && before2 === 6 && count(2) === 0, `Farbbombe entfernt eine ganze Farbe (Farbe ${ev && ev.k}: ${before2} → ${count(2)})`);
+
+  const st = new Game({ mode: "adv", seed: 7, level: 1 });
+  st.b = new Board(); st.b.set(0, 4, { k: 0 }); st.b.set(0, 6, { k: 0 }); st.b.set(1, 6, { k: GARB });
+  st.cur = { k: 0 }; st.fire(0); while (st.shot) st.step();
+  check(!st.b.get(1, 6) && st.events.some(e => e.e === "pop" && e.fallen.some(o => o.v.k === GARB)), "Stein platzt nicht, fällt aber, wenn nichts ihn hält");
+
+  const ch = new Game({ mode: "adv", seed: 8, level: 1 });
+  ch.b = new Board();
+  ch.b.set(0, 4, { k: 3 }); ch.b.set(1, 4, { k: 0, chain: 1 }); ch.b.set(2, 4, { k: 2 });
+  ch.b.set(1, 3, { k: 0 });
+  ch.b.rows[0][4] = null;   // Kette hängt nicht mehr an der Decke
+  ch.b.dropFloating();
+  check(ch.b.get(1, 4) && ch.b.get(2, 4) && ch.b.get(1, 3), "Kette hält Kugeln fest wie die Decke");
+  // Treffer auf die Gruppe: erst bricht die Kette, beim zweiten Mal platzt die Kugel
+  const h = new Game({ mode: "adv", seed: 9, level: 1 });
+  h.b = new Board(); h.b.set(0, 4, { k: 0, chain: 1 }); h.b.set(0, 3, { k: 0 }); h.b.set(0, 0, { k: 5 });
+  h.cur = { k: 0 }; h.fire(0); while (h.shot) h.step();
+  const v = h.b.get(0, 4);
+  check(v && !v.chain && h.events.some(e => e.e === "unchain"), "Erster Treffer sprengt nur die Kette");
+}
+{
+  // Krone: drei Treffer, dann gewonnen
+  const g = new Game({ mode: "adv", seed: 10, level: 10 });
+  check(g.p.boss === 3 && g.b.bosses() === 3 && g.pushEvery === 20, `Boss-Level 10: ${g.b.bosses()} Kronen, neue Reihe alle ${g.pushEvery} s`);
+  g.b = new Board(); g.b.set(0, 4, { k: 1, boss: 2 }); g.b.set(0, 3, { k: 1 }); g.b.set(0, 0, { k: 4 });
+  g.cur = { k: 1 }; g.fire(-0.02); while (g.shot) g.step();
+  const k = g.b.get(0, 4);
+  check(k && k.boss === 1 && !g.over, `Treffer nimmt der Krone ein Leben (${k && k.boss} übrig)`);
+  g.b.set(0, 3, { k: 1 }); g.b.set(0, 5, null);
+  g.cur = { s: "bomb" }; g.fire(0); while (g.shot) g.step();
+  check(g.over && g.won && g.b.bosses() === 0, "Letzte Krone weg ⇒ Boss-Level gewonnen");
+}
+
 // 6) Determinismus und Lösbarkeit: der Computer spielt Level 1–30
 function play(mode, opts, maxShots = 400) {
-  const g = new Game({ mode, ...opts }), bot = new Bot(opts.seed + 99, 1);
+  const g = new Game({ mode, ...opts }), bot = new Bot(opts.seed + 99, opts.skill || 1, opts.aimErr || 0);
   let guard = 0;
   while (!g.over && g.shots < maxShots && guard++ < 400000) {
     if (!g.shot) { const m = bot.think(g); if (m.swap) g.swap(); g.fire(m.a); }
