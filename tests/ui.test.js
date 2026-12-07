@@ -12,6 +12,14 @@ fs.mkdirSync(shots, { recursive: true });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices["iPhone 13"] });
   const page = await ctx.newPage();
+  // Rangliste nie echt ansprechen: Anfragen abfangen und mitzählen
+  const rang = [];
+  await ctx.route("**/api/**", async r => {
+    const u = new URL(r.request().url());
+    if (u.pathname.endsWith("/score")) { rang.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '{"ok":true}' }); }
+    return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ ok: true, anzahl: 3, ich: { platz: 2, wert: 900 }, liste: [{ name: "Mia", wert: 1500, ich: false }, { name: "Tester", wert: 900, ich: true }, { name: "Tom", wert: 400, ich: false }] }) });
+  });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => m.type() === "error" && !/sw\.js|favicon/.test(m.text()) && errors.push(m.text()));
@@ -137,6 +145,12 @@ fs.mkdirSync(shots, { recursive: true });
   check(await page.evaluate(() => BL.state.name === "Tester" && BL.state.cb), "Name wird gesäubert gespeichert, Farbenblind-Modus an");
   await page.uncheck("#cbToggle");
   await page.locator("#setPanel [data-back]").click();
+  await page.waitForTimeout(600);
+  check(rang.some(e => e.modus === "sterne" && e.name === "Tester" && e.wert >= 1) && rang.every(e => e.id === rang[0].id && /^[a-z0-9]{24}$/.test(e.id)), `Mit Namen gehen die Sterne an die Rangliste (${rang.map(e => e.modus + " " + e.wert).join(", ")})`);
+  await page.click("#rankBtn"); await page.waitForTimeout(400);
+  check(await page.locator("#rankList .platz").count() === 3 && (await page.textContent("#rankNote")).includes("Platz 2"), "Rangliste zeigt Plätze und den eigenen Platz");
+  await shot("14-rangliste");
+  await page.locator("#rankPanel [data-back]").click();
 
   // Level-Karte: geschwungener Weg, aktuelles Level hervorgehoben, gesperrte mit Schloss
   await page.click("#advBtn"); await page.waitForTimeout(300);

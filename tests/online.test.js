@@ -14,6 +14,7 @@ fs.mkdirSync(shots, { recursive: true });
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  await ctx.route("**/api/**", r => r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true,"liste":[]}' }));   // Rangliste nicht echt ansprechen
   const host = await ctx.newPage(), guest = await ctx.newPage();
   const errors = [];
   for (const [n, p] of [["Gastgeber", host], ["Gast", guest]]) {

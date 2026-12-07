@@ -61,6 +61,14 @@
   .wallet { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; }
   .coin { color: var(--accent); }
   .stars { font-size: 34px; text-align: center; letter-spacing: 6px; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+  .tabs button { flex: 1 1 40%; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--text); border-radius: 999px; padding: 7px 6px; font: inherit; font-size: 13px; font-weight: 800; }
+  .tabs button.an { background: var(--accent); color: #241a00; border-color: var(--accent); }
+  .platz { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.05); font-weight: 700; }
+  .platz .nr { width: 34px; text-align: center; font-weight: 900; color: var(--muted); }
+  .platz .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .platz .wt { color: var(--accent); font-weight: 900; }
+  .platz.ich { background: rgba(255,211,77,.18); border: 1px solid var(--accent); }
   .emo { position: absolute; left: 10px; bottom: 15%; z-index: 3; display: flex; flex-direction: column-reverse; gap: 6px; align-items: flex-start; }
   .emo-knopf { width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(18,10,36,.7); font-size: 24px; padding: 0; }
   .emo-wahl { display: flex; gap: 4px; background: rgba(18,10,36,.85); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px; }
@@ -167,7 +175,7 @@
 
   <!-- Hauptmenü -->
   <div class="panel" id="menuPanel">
-    <div class="wallet"><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span><button class="gear" id="setBtn" aria-label="Einstellungen">⚙️</button></div>
+    <div class="wallet"><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span><button class="gear" id="rankBtn" aria-label="Rangliste">🏆</button><button class="gear" id="setBtn" aria-label="Einstellungen">⚙️</button></div>
     <button class="btn" id="advBtn">🗺️ Abenteuer</button>
     <div class="row">
       <button class="btn alt" id="endlessBtn">♾️ Endlos</button>
@@ -265,6 +273,18 @@
       <div class="label">Abzeichen</div>
       <div id="abzList" style="display:flex;flex-direction:column;gap:7px"></div>
     </div>
+    <button class="btn ghost" data-back>Zurück</button>
+  </div>
+
+  <!-- Rangliste -->
+  <div class="panel tall hidden" id="rankPanel">
+    <div class="title">🏆 Rangliste</div>
+    <div class="tabs" id="rankTabs">
+      <button data-r="woche" class="an">Endlos · Woche</button><button data-r="alle">Endlos · Immer</button><button data-r="taeglich">Tages-Rätsel</button><button data-r="sterne">Sterne</button>
+    </div>
+    <div class="row hidden" id="rankName"><input class="code" id="rankNameInput" maxlength="16" placeholder="Dein Name"><button class="btn small" id="rankNameBtn">Mitmachen</button></div>
+    <div class="scroll" id="rankList"></div>
+    <div class="note" id="rankNote"></div>
     <button class="btn ghost" data-back>Zurück</button>
   </div>
 
@@ -885,8 +905,11 @@ const state = {
   abz: store.get("abz", {}),                    // Abzeichen → abgeholte Stufen
   stats: store.get("stats", { pop: 0, fall: 0, boss: 0, combo: 0, duel: 0, daily: 0 }),
   rivalen: store.get("rivalen", {}),            // Name (klein) → [Siege, Niederlagen] gegen Freunde
+  pid: store.get("pid", ""),                    // zufällige Geräte-ID für die Rangliste (keine persönlichen Daten)
+  rangOffen: store.get("rangOffen", {}),        // Werte, die noch an die Rangliste müssen (z. B. weil noch kein Name da war)
 };
-const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut", "name", "cb", "vib", "rad", "radExtra", "truhen", "abz", "stats", "rivalen"]) store.set(k, state[k]); };
+if (!/^[a-z0-9]{16,40}$/.test(state.pid)) { const a = new Uint8Array(12); try { crypto.getRandomValues(a); } catch { for (let i = 0; i < 12; i++) a[i] = Math.random() * 256; } state.pid = Array.from(a, x => x.toString(16).padStart(2, "0")).join(""); }
+const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut", "name", "cb", "vib", "rad", "radExtra", "truhen", "abz", "stats", "rivalen", "pid", "rangOffen"]) store.set(k, state[k]); };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /* ================================================================
@@ -1486,7 +1509,7 @@ addEventListener("keyup", e => { app.keys[e.key] = false; });
 /* ================================================================
    Ablauf: Menü, Runden, Belohnungen
    ================================================================ */
-const PANELS = ["menuPanel", "levelPanel", "prePanel", "endPanel", "shopPanel", "tasksPanel", "lobbyPanel", "helpPanel", "rewardPanel", "setPanel"];
+const PANELS = ["menuPanel", "levelPanel", "prePanel", "endPanel", "shopPanel", "tasksPanel", "lobbyPanel", "helpPanel", "rewardPanel", "setPanel", "rankPanel"];
 let toastTimer = 0;
 function showToast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.opacity = 0), 1800); }
 function showPanel(id) { for (const p of PANELS) $(p).classList.toggle("hidden", p !== id); }
@@ -1676,6 +1699,7 @@ function finishSolo() {
       }
       note = st < 3 ? `Für ${st + 1} Sterne: ${(g.n0 * (st === 1 ? STAR2 : STAR3)).toLocaleString("de-DE")} Punkte` : "Volle Sterne!";
       delete state.fails[g.level];
+      rangMelden("sterne", sterneGesamt());
     } else {
       title = `<span class="lose">Die Kugeln sind unten angekommen</span>`;
       app.ergebnis = { titel: `Level ${g.level}`, unter: "Fast! Schaffst du es?", gross: g.score.toLocaleString("de-DE") + " Punkte", welt: weltVon(g.level) };
@@ -1688,6 +1712,7 @@ function finishSolo() {
   } else if (app.mode === "endless") {
     const rec = g.score > state.best; if (rec) state.best = g.score;
     coins += Math.min(60, Math.floor(g.score / 400));
+    if (g.score > 0) rangMelden("endlos", g.score);
     title = rec ? `<span class="win">Neuer Rekord!</span>` : "Vorbei!";
     app.ergebnis = { titel: rec ? "Neuer Rekord im Endlos-Modus!" : "Endlos-Modus", unter: `${g.shots} Schüsse · beste Combo ${g.bestStreak}`, gross: g.score.toLocaleString("de-DE") + " Punkte", sym: "♾️" };
     note = `${g.shots} Schüsse · ${Math.round(g.t)} Sekunden · beste Combo ${g.bestStreak}`;
@@ -1695,6 +1720,7 @@ function finishSolo() {
   } else {
     state.daily = { day: todayStr(), score: g.score, won: g.won, done: true };
     coins += 20 + Math.min(40, Math.floor(g.score / 500));
+    rangMelden("taeglich", g.score, todayStr());
     saveState(); Wallet.add(coins, "Tages-Rätsel"); showDailyResult(coins); return;
   }
   saveState();
@@ -1855,13 +1881,69 @@ function holeAbzeichen(a) {
 }
 $("radBtn").onclick = () => { initAudio(); dreheRad(); };
 
+/* Rangliste: Worker auf blasenblitz.wellapps.app (server/worker.js). Ohne Netz merkt sich das Spiel die Werte. */
+const RANG_API = location.hostname.endsWith("wellapps.app") ? "/api" : "https://blasenblitz.wellapps.app/api";
+function rangMelden(modus, wert, tag) {
+  const alt = state.rangOffen[modus];
+  if (modus === "taeglich" || !alt || wert >= alt.wert || modus === "sterne") state.rangOffen[modus] = { wert, tag };
+  saveState(); rangSenden();
+}
+let rangLaeuft = false;
+async function rangSenden() {
+  if (rangLaeuft || !state.name) return;
+  rangLaeuft = true; const versucht = new Set();
+  try {
+    for (const modus of Object.keys(state.rangOffen)) {
+      versucht.add(modus);
+      const e = state.rangOffen[modus];
+      const r = await fetch(RANG_API + "/score", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: state.pid, name: state.name, modus, wert: e.wert, tag: e.tag }) });
+      if (r.ok || r.status === 400) { delete state.rangOffen[modus]; saveState(); }
+    }
+  } catch {} finally {
+    rangLaeuft = false;
+    if (Object.keys(state.rangOffen).some(k => !versucht.has(k))) setTimeout(rangSenden, 50);   // kam während des Sendens dazu
+  }
+}
+let rangTab = "woche";
+function openRank() {
+  $("rankName").classList.toggle("hidden", !!state.name);
+  showPanel("rankPanel"); rangSenden(); ladeRang();
+}
+async function ladeRang() {
+  for (const b of $("rankTabs").querySelectorAll("button")) b.classList.toggle("an", b.dataset.r === rangTab);
+  const list = $("rankList"); list.innerHTML = `<div class="note">Lädt …</div>`; $("rankNote").textContent = "";
+  const q = rangTab === "woche" ? "modus=endlos" : rangTab === "alle" ? "modus=endlos&zeitraum=alle" : rangTab === "taeglich" ? `modus=taeglich&tag=${todayStr()}` : "modus=sterne";
+  const tab = rangTab;
+  try {
+    const d = await (await fetch(`${RANG_API}/top?${q}&id=${state.pid}`)).json();
+    if (tab !== rangTab) return;
+    if (!d.ok) throw 0;
+    list.innerHTML = d.liste.length ? "" : `<div class="note">Noch niemand. Sei der Erste!</div>`;
+    d.liste.forEach((e, i) => {
+      const el = document.createElement("div"); el.className = "platz" + (e.ich ? " ich" : "");
+      el.innerHTML = `<span class="nr">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span><span class="nm"></span><span class="wt">${e.wert.toLocaleString("de-DE")}</span>`;
+      el.querySelector(".nm").textContent = e.name;
+      list.appendChild(el);
+    });
+    const was = rangTab === "sterne" ? "Sterne" : "Punkte";
+    $("rankNote").textContent = d.ich ? `Du bist auf Platz ${d.ich.platz} von ${d.anzahl} (${d.ich.wert.toLocaleString("de-DE")} ${was}).`
+      : state.name ? "Spiel eine Runde, dann stehst du hier." : "Gib einen Namen ein, um mitzumachen.";
+  } catch { if (tab === rangTab) list.innerHTML = `<div class="note">Rangliste gerade nicht erreichbar. Bist du online?</div>`; }
+}
+for (const b of $("rankTabs").querySelectorAll("button")) b.onclick = () => { rangTab = b.dataset.r; ladeRang(); };
+$("rankNameBtn").onclick = () => {
+  const n = saubererName($("rankNameInput").value); if (!n) { showToast("Bitte einen Namen eingeben"); return; }
+  state.name = n; saveState(); rangMelden("sterne", sterneGesamt()); if (state.best) rangMelden("endlos", state.best);
+  $("rankName").classList.add("hidden"); setTimeout(ladeRang, 600);
+};
+
 /* Einstellungen */
 function openSettings() {
   $("nameInput").value = state.name; $("cbToggle").checked = state.cb; $("vibToggle").checked = state.vib;
   showPanel("setPanel");
 }
 const saubererName = n => String(n || "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
-$("nameInput").onchange = () => { state.name = saubererName($("nameInput").value); $("nameInput").value = state.name; saveState(); };
+$("nameInput").onchange = () => { state.name = saubererName($("nameInput").value); $("nameInput").value = state.name; saveState(); rangSenden(); };
 $("cbToggle").onchange = () => { state.cb = $("cbToggle").checked; sprites.clear(); saveState(); };
 $("vibToggle").onchange = () => { state.vib = $("vibToggle").checked; saveState(); if (state.vib) buzz(30); };
 
@@ -2208,6 +2290,7 @@ function frame(now) {
 $("advBtn").onclick = () => { initAudio(); openLevels(); };
 $("rewardBtn").onclick = () => { initAudio(); openRewards(); };
 $("setBtn").onclick = () => { initAudio(); openSettings(); };
+$("rankBtn").onclick = () => { initAudio(); openRank(); };
 $("endlessBtn").onclick = () => { initAudio(); openPre("endless", 1); };
 $("dailyBtn").onclick = () => { initAudio(); startDaily(); };
 $("duelBtn").onclick = () => { initAudio(); openLobby(); };
