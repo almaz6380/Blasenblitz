@@ -58,11 +58,16 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
   (Standard 128 px). Mit `b480` statt einer Zahl bleibt das Seitenverhältnis (480 px breit), für Knöpfe, Logo, Fenster.
 - **Hintergründe:** `node werkzeug/hintergrund.js <roh> grafik/<name>.jpg [oben]` skaliert auf 720 × 1280. `oben`
   schneidet einen Anteil oben ab (beim Spiel-Hintergrund 0.29, weil Gemini dort Kugeln gemalt hat).
+- **App-Symbol:** `node werkzeug/icons.js grafik/app-symbol.png` verkleinert das Bild auf `icons/icon-180/192/512.png`.
+  Ohne Argument wird das alte Symbol gezeichnet.
 - **Rohbilder** gehören nicht ins Repo.
 - **Einbau:** Die Liste `GRAFIK` in `index.html` lädt jedes Bild. Fehlt eins, bleibt die gezeichnete Kugel bzw. das
   Emoji. Ist ein Bild geladen, wird der Sprite-Speicher geleert.
   - `kugel-0` … `kugel-5`: Kugeln im Design „Glanz“. Münz- und Eis-Auflage werden darübergezeichnet.
-  - `bombe`: Bombe in allen Designs und im Shop.
+  - `bombe`, `blitz`, `regenbogen`: Spezialkugeln in allen Designs und im Shop.
+  - `stein`: graue Müll-Kugeln im Duell.
+  - `kanone`: dreht sich als Ganzes um die Kugelmitte. Die Shop-Farben (Gold, Neon, Lava) färbt `cannonImg()` ein,
+    Silber ist das Original.
   - `symbol-*`: Menü-Knöpfe, Shop, Aufgaben, Münze (auch im Spiel oben rechts), Sterne im Ergebnis.
   - `start.jpg` + `logo`: Menü. Mit Startbild wird das Vorführ-Spiel im Menü nicht gezeichnet (es läuft weiter).
   - `spiel.jpg`: Hintergrund in allen Spielmodi.

@@ -1,9 +1,10 @@
 // Blasenblitz Service-Worker: macht das Spiel installierbar und die Solo-Modi offline spielbar.
-const VERSION = "blasenblitz-v3";
+const VERSION = "blasenblitz-v4";
 const PEER = "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",
   "./grafik/kugel-0.png", "./grafik/kugel-1.png", "./grafik/kugel-2.png", "./grafik/kugel-3.png", "./grafik/kugel-4.png", "./grafik/kugel-5.png", "./grafik/bombe.png", "./grafik/symbol-endlos.png", "./grafik/symbol-taeglich.png", "./grafik/symbol-duell.png", "./grafik/symbol-shop.png", "./grafik/symbol-aufgaben.png", "./grafik/symbol-muenze.png", "./grafik/symbol-stern.png", "./grafik/symbol-ton.png", "./grafik/symbol-hilfe.png",
-  "./grafik/symbol-abenteuer.png", "./grafik/logo.png", "./grafik/start.jpg", "./grafik/spiel.jpg", "./grafik/fenster.png", "./grafik/knopf-gelb.png", "./grafik/knopf-tuerkis.png", "./grafik/knopf-pink.png", "./grafik/knopf-dunkel.png", "./grafik/knopf-rund.png"];
+  "./grafik/symbol-abenteuer.png", "./grafik/logo.png", "./grafik/start.jpg", "./grafik/spiel.jpg", "./grafik/fenster.png", "./grafik/knopf-gelb.png", "./grafik/knopf-tuerkis.png", "./grafik/knopf-pink.png", "./grafik/knopf-dunkel.png", "./grafik/knopf-rund.png",
+  "./grafik/blitz.png", "./grafik/regenbogen.png", "./grafik/stein.png", "./grafik/kanone.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

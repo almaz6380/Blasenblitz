@@ -1,12 +1,20 @@
 // Zeichnet die App-Icons (180, 192, 512 px) mit Canvas im Browser und speichert sie in icons/.
-// Aufruf: node werkzeug/icons.js   (braucht Playwright)
+// Aufruf: node werkzeug/icons.js [bild]   (braucht Playwright)
+//   Mit Bild (z. B. grafik/app-symbol.png) werden die Icons daraus verkleinert, sonst gezeichnet.
 "use strict";
 const path = require("path"), fs = require("fs");
 const { chromium } = require("playwright");
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage();
+  const quelle = process.argv[2];
+  const bild = quelle ? `data:image/${/\.png$/i.test(quelle) ? "png" : "jpeg"};base64,${fs.readFileSync(quelle).toString("base64")}` : null;
   for (const size of [180, 192, 512]) {
-    const data = await page.evaluate(size => {
+    const data = bild ? await page.evaluate(async ({ size, bild }) => {
+      const img = new Image(); img.src = bild; await img.decode();
+      const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, size, size);
+      return c.toDataURL("image/png");
+    }, { size, bild }) : await page.evaluate(size => {
       const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d"), s = size / 512;
       const bg = g.createLinearGradient(0, 0, 0, size); bg.addColorStop(0, "#2a1458"); bg.addColorStop(1, "#120a24");
       g.fillStyle = bg; g.fillRect(0, 0, size, size);

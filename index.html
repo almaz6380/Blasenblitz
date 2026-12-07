@@ -724,14 +724,30 @@ const sprites = new Map();
    Fehlt eine Datei oder lädt sie nicht, bleibt die gezeichnete Fassung bzw. das Emoji. */
 const GRAFIK = ["kugel-0", "kugel-1", "kugel-2", "kugel-3", "kugel-4", "kugel-5", "bombe",
   "symbol-abenteuer", "symbol-endlos", "symbol-taeglich", "symbol-duell", "symbol-shop", "symbol-aufgaben", "symbol-muenze", "symbol-stern", "symbol-ton", "symbol-hilfe",
-  "logo", "start.jpg", "spiel.jpg", "fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund"];
+  "logo", "start.jpg", "spiel.jpg", "fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund",
+  "blitz", "regenbogen", "stein", "kanone"];
 const grafikDatei = n => `grafik/${n.includes(".") ? n : n + ".png"}`;
 const IMG = {};
 for (const n of GRAFIK) { const im = new Image(); im.onload = () => { IMG[n.split(".")[0]] = im; onGrafik(); }; im.src = grafikDatei(n); }
+/** Kanonenbild in der Farbe aus dem Shop; Silber ist das Original. Wird einmal pro Farbe erzeugt. */
+const cannonCache = new Map();
+function cannonImg(can) {
+  const im = IMG.kanone; if (!im) return null;
+  if (can.id === "silber") return im;
+  let c = cannonCache.get(can.id);
+  if (!c) {
+    c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d");
+    g.drawImage(im, 0, 0);
+    g.globalCompositeOperation = "color"; g.globalAlpha = 0.8; g.fillStyle = can.color; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = "destination-in"; g.globalAlpha = 1; g.drawImage(im, 0, 0);
+    cannonCache.set(can.id, c);
+  }
+  return c;
+}
 /** Knöpfe und Fenster bekommen ihre Bild-Optik (CSS-Klasse „gfx“) erst, wenn alle ihre Bilder da sind. */
 const UI_BILDER = ["fenster", "knopf-gelb", "knopf-tuerkis", "knopf-pink", "knopf-dunkel", "knopf-rund"];
 function onGrafik() {
-  sprites.clear(); applyIcons();
+  sprites.clear(); cannonCache.clear(); applyIcons();
   if (UI_BILDER.every(n => IMG[n])) document.documentElement.classList.add("gfx");
   if (app.mode === "menu") refreshMenu();
 }  // Bilder laden erst nach dem Skript, app existiert dann schon
@@ -786,6 +802,7 @@ function drawBallArt(g, k, skin) {
 function ballSprite(v, skin) {
   if (v.s) return specialSprite(v.s);
   if (v.k === GARB) return sprite("garb", g => {
+    if (IMG.stein) { g.drawImage(IMG.stein, -R, -R, 2 * R, 2 * R); return; }
     gloss(g, "#7d7690", "#c9c2d8", "#3b3548");
     g.strokeStyle = "rgba(30,24,44,0.75)"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-12, -14); g.lineTo(-2, -2); g.lineTo(-8, 8); g.moveTo(-2, -2); g.lineTo(10, 4); g.lineTo(14, 14); g.stroke();
   });
@@ -813,7 +830,9 @@ function specialSprite(s) {
       g.strokeStyle = "#c9a26b"; g.lineWidth = 4; g.beginPath(); g.moveTo(8, -R + 6); g.quadraticCurveTo(16, -R - 2, 22, -R + 2); g.stroke();
       g.fillStyle = "#ffd34d"; g.beginPath(); g.arc(23, -R + 2, 5, 0, 7); g.fill(); g.fillStyle = "#ff6a3c"; g.beginPath(); g.arc(23, -R + 2, 2.5, 0, 7); g.fill();
       g.fillStyle = "#ff5a6e"; g.font = "bold 22px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("✸", 0, 3);
-    } else if (s === "bolt") {
+    } else if (s === "bolt" && IMG.blitz) g.drawImage(IMG.blitz, -R * 1.05, -R * 1.05, 2.1 * R, 2.1 * R);
+    else if (s !== "bolt" && IMG.regenbogen) g.drawImage(IMG.regenbogen, -R, -R, 2 * R, 2 * R);
+    else if (s === "bolt") {
       gloss(g, "#2a4bd8", "#a9b9ff", "#0d1b66"); shine(g);
       g.fillStyle = "#ffe14d"; g.strokeStyle = "#a88d00"; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(4, -22); g.lineTo(-11, 3); g.lineTo(-1, 3); g.lineTo(-5, 22); g.lineTo(11, -4); g.lineTo(1, -4); g.closePath(); g.fill(); g.stroke();
@@ -971,11 +990,17 @@ function drawField(g, t) {
 function drawCannon(g, t) {
   const x = FX + SHOOT_X, y = FY + SHOOT_Y, can = CANNONS.find(c => c.id === state.skins.cannon) || CANNONS[0];
   const a = app.mode === "menu" ? (app.demoAim || 0) : app.aim;
+  const bild = cannonImg(can);
+  if (bild) { // ganze Kanone dreht sich um die Kugelmitte, der Körper liegt unter der Kugel
+    const h = 210, w = h * bild.width / bild.height;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(bild, -w / 2, -h * 0.64, w, h); ctx.restore();
+  }
   // Blitzleiste als Ring
   ctx.lineWidth = 8; ctx.strokeStyle = "rgba(255,255,255,0.1)"; ctx.beginPath(); ctx.arc(x, y, R + 22, 0, 7); ctx.stroke();
   if (g.mode !== "daily") {
     ctx.strokeStyle = "#4dd8ff"; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(x, y, R + 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (g.charge / CHARGE_MAX)); ctx.stroke(); ctx.lineCap = "butt";
   }
+  if (!bild) {
   // Rohr
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
   const gr = ctx.createLinearGradient(-16, 0, 16, 0); gr.addColorStop(0, "#00000055"); gr.addColorStop(0.5, can.color); gr.addColorStop(1, "#00000055");
@@ -984,6 +1009,7 @@ function drawCannon(g, t) {
   // Sockel
   ctx.fillStyle = "#2a1d48"; ctx.beginPath(); ctx.arc(x, y + 6, R + 10, Math.PI, 0); ctx.fill();
   ctx.fillStyle = can.color; ctx.fillRect(x - R - 14, y + 4, 2 * R + 28, 10);
+  }
   drawBall(g.cur, x, y);
   // nächste Kugel
   const nx = x - 120, ny = y + 50;
@@ -1307,7 +1333,10 @@ function renderShop() {
   head("Kanonen");
   for (const c of CANNONS) {
     const own = state.skins.own.includes(c.id), on = state.skins.cannon === c.id;
-    row(`<span style="color:${c.color}">▲</span>`, c.name, "Farbe deiner Kanone", on ? "✓ Aktiv" : own ? "Wählen" : `${coinIco()} ${c.price}`, on ? "on" : own ? "ghost" : "",
+    const ci = cannonImg(c);
+    let icon = `<span style="color:${c.color}">▲</span>`;
+    if (ci) { icon = document.createElement("canvas"); icon.width = 80; icon.height = 80; const w = 80 * ci.width / ci.height; icon.getContext("2d").drawImage(ci, (80 - w) / 2, 0, w, 80); }
+    row(icon, c.name, "Farbe deiner Kanone", on ? "✓ Aktiv" : own ? "Wählen" : `${coinIco()} ${c.price}`, on ? "on" : own ? "ghost" : "",
       () => { if (on) return; if (own) { state.skins.cannon = c.id; saveState(); renderShop(); } else buy(c.price, c.name, () => { state.skins.own.push(c.id); state.skins.cannon = c.id; }); });
   }
 }

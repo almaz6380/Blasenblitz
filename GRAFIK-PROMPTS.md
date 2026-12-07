@@ -9,9 +9,7 @@ So geht's:
 - **Dateiname:** Die Datei, in der das Bild später im Spiel liegt, steht jeweils in Klammern.
 
 ## Stand
-- **Eingebaut (26):** 1 Start-Hintergrund, 2 Spiel-Hintergrund, 3 Logo, 4–8 Knöpfe, 9 Fenster-Rahmen,
-  10a–10j Symbole, 11 Kugeln in allen 6 Farben, 12 Bombe.
-- **Fehlt noch:** 13 Blitzkugel, 14 Regenbogenkugel, 15 Steinkugel, 16 Kanone, 17 App-Symbol.
+- **Alle 17 eingebaut** (Stand 07.12.2026). Für ein Bild neu: Prompt nochmal in Gemini, Bild schicken, Nummer dazuschreiben.
 
 ## Teil 1 – Startbildschirm und Menü
 
