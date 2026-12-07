@@ -61,6 +61,9 @@
   .wallet { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; }
   .coin { color: var(--accent); }
   .stars { font-size: 34px; text-align: center; letter-spacing: 6px; }
+  .werbung { position: absolute; inset: 0; z-index: 10; background: rgba(5,3,12,.92); display: flex; align-items: center; justify-content: center; }
+  .werbung-box { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 20px; }
+  .werbung-box span { color: var(--muted); font-size: 14px; }
   .tabs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
   .tabs button { flex: 1 1 40%; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--text); border-radius: 999px; padding: 7px 6px; font: inherit; font-size: 13px; font-weight: 800; }
   .tabs button.an { background: var(--accent); color: #241a00; border-color: var(--accent); }
@@ -170,6 +173,7 @@
 <div id="stage">
   <canvas id="cv" width="720" height="1280"></canvas>
   <div class="toast" id="toast"></div>
+  <div class="werbung hidden" id="werbeProbe"><div class="werbung-box"><div style="font-size:54px">📺</div><b>Hier läuft später ein Werbe-Video</b><span>Probe-Modus, bis das Werbe-Konto eingerichtet ist</span><div class="big" id="werbeZeit">5</div></div></div>
   <button class="quit hidden" id="quitBtn" aria-label="Spiel verlassen">✕</button>
   <div class="emo hidden" id="emoBar"><div class="emo-wahl hidden" id="emoWahl"></div><button class="emo-knopf" id="emoBtn" aria-label="Emoji schicken">😀</button></div>
 
@@ -218,6 +222,7 @@
     <div class="stars" id="endStars"></div>
     <div class="big" id="endScore"></div>
     <div class="note" id="endNote"></div>
+    <button class="btn pink hidden" id="endAd"></button>
     <button class="btn" id="endMain"></button>
     <div class="row">
       <button class="btn ghost" id="endAlt"></button>
@@ -721,6 +726,14 @@ class Game {
     if (this.checkLose()) return;
     if (this.mode === "daily" && this.shotsLeft <= 0) { this.over = true; this.won = false; this.events.push({ e: "out" }); }
   }
+  /** Zweite Chance (nach einem Belohnungs-Video): unterste drei Reihen weg (Kronen bleiben), Decke zwei Reihen hoch. */
+  rescue() {
+    const b = this.b; b.trim();
+    const weg = n => { for (let r = Math.max(1, n - 3); r < n; r++) for (let c = 0; c < b.ncols(r); c++) { const v = b.get(r, c); if (v && !v.boss) b.rows[r][c] = null; } };
+    weg(b.rows.length); b.drops = Math.max(0, b.drops - 2); b.dropFloating(); b.trim();
+    for (let i = 0; i < 4 && b.bottom() > LOSE_Y - 2 * ROWH; i++) { weg(b.rows.length); b.dropFloating(); b.trim(); }
+    this.over = false; this.won = false; this.misses = 0; this.shot = null; this.rescued = (this.rescued || 0) + 1;
+  }
   checkLose() {
     if (this.b.bottom() > LOSE_Y) { this.over = true; this.won = false; this.events.push({ e: "lose" }); return true; }
     return false;
@@ -907,9 +920,10 @@ const state = {
   rivalen: store.get("rivalen", {}),            // Name (klein) → [Siege, Niederlagen] gegen Freunde
   pid: store.get("pid", ""),                    // zufällige Geräte-ID für die Rangliste (keine persönlichen Daten)
   rangOffen: store.get("rangOffen", {}),        // Werte, die noch an die Rangliste müssen (z. B. weil noch kein Name da war)
+  werbung: store.get("werbung", { tag: "", n: 0, rad: 0 }),   // angesehene Belohnungs-Videos heute
 };
 if (!/^[a-z0-9]{16,40}$/.test(state.pid)) { const a = new Uint8Array(12); try { crypto.getRandomValues(a); } catch { for (let i = 0; i < 12; i++) a[i] = Math.random() * 256; } state.pid = Array.from(a, x => x.toString(16).padStart(2, "0")).join(""); }
-const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut", "name", "cb", "vib", "rad", "radExtra", "truhen", "abz", "stats", "rivalen", "pid", "rangOffen"]) store.set(k, state[k]); };
+const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut", "name", "cb", "vib", "rad", "radExtra", "truhen", "abz", "stats", "rivalen", "pid", "rangOffen", "werbung"]) store.set(k, state[k]); };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /* ================================================================
@@ -1708,7 +1722,7 @@ function finishSolo() {
       state.fails[g.level] = (state.fails[g.level] || 0) + 1;
       if (state.fails[g.level] >= 2 && state.gift !== g.level) { state.gift = g.level; note = "🎁 Beim nächsten Versuch bekommst du die lange Zielhilfe geschenkt."; }
     }
-    alt = ["Level-Übersicht", openLevels];
+    alt = ["Karte", openLevels];
   } else if (app.mode === "endless") {
     const rec = g.score > state.best; if (rec) state.best = g.score;
     coins += Math.min(60, Math.floor(g.score / 400));
@@ -1725,6 +1739,9 @@ function finishSolo() {
   }
   saveState();
   if (coins > 0) Wallet.add(coins, app.mode === "adv" ? "Level" : "Endlos");
+  if (app.mode === "adv" && !g.won && !g.rescued) werbeAngebot("Video: weiterspielen", () => weiterspielen(g));
+  else if (coins > 0) werbeAngebot(`Video: +${coins} Münzen extra`, () => { Wallet.add(coins, "Video-Bonus"); showToast(`+${coins} Münzen`); });
+  else werbeAngebot("");
   $("endTitle").innerHTML = title; $("endStars").innerHTML = starsTxt; $("endStars").classList.toggle("hidden", !starsTxt);
   $("endScore").textContent = g.score.toLocaleString("de-DE") + " Punkte";
   $("endNote").innerHTML = `${note ? note + "<br>" : ""}<b class="coin">+${coins} ${coinIco()}</b> · jetzt ${Wallet.coins()} Münzen`;
@@ -1770,6 +1787,13 @@ async function teileErgebnis() {
   showToast("Bild gespeichert");
 }
 $("endShare").onclick = teileErgebnis;
+/** Zweite Chance im Abenteuer: Feld entschärfen und dieselbe Runde weiterspielen. */
+function weiterspielen(g) {
+  if (app.g !== g || g.won) return;
+  g.rescue(); app.endShown = false; app.endT = 0;
+  showPanel(null); $("quitBtn").classList.remove("hidden"); updateMusic(false);
+  showToast("Weiter geht's! Die unteren Reihen sind weg.");
+}
 function showDailyResult(coins) {
   const d = state.daily;
   $("endTitle").innerHTML = `📅 Tages-Rätsel ${d.day.split("-").reverse().join(".")}`;
@@ -1778,6 +1802,7 @@ function showDailyResult(coins) {
   $("endScore").textContent = d.score.toLocaleString("de-DE") + " Punkte";
   $("endNote").innerHTML = (coins ? `<b class="coin">+${coins} ${coinIco()}</b><br>` : "") + "Morgen gibt es ein neues Feld. Alle spielen dasselbe: Vergleiche dich mit Freunden!";
   $("endMain").textContent = "Ergebnis teilen"; $("endMain").onclick = shareDaily;
+  if (coins) werbeAngebot(`Video: +${coins} Münzen extra`, () => { Wallet.add(coins, "Video-Bonus"); showToast(`+${coins} Münzen`); }); else werbeAngebot("");
   $("endAlt").textContent = "Abenteuer"; $("endAlt").onclick = openLevels;
   showPanel("endPanel");
 }
@@ -1833,8 +1858,9 @@ function openRewards() {
 function renderRewards() {
   $("rCoins").textContent = Wallet.coins();
   const frei = state.rad !== todayStr();
-  $("radBtn").disabled = radLaeuft || !radFrei();
-  $("radBtn").textContent = frei ? "Gratis drehen" : state.radExtra > 0 ? `Nochmal drehen (${state.radExtra}×)` : "Morgen wieder gratis";
+  const radVideo = !frei && state.radExtra <= 0 && werbungMoeglich() && werbungHeute().rad < RAD_WERBUNG_PRO_TAG;
+  $("radBtn").textContent = frei ? "Gratis drehen" : state.radExtra > 0 ? `Nochmal drehen (${state.radExtra}×)` : radVideo ? "🎬 Video ansehen: nochmal drehen" : "Morgen wieder gratis";
+  $("radBtn").disabled = radLaeuft || !(radFrei() || radVideo);
   const tot = sterneGesamt(), offen = truhenOffen(), rest = TRUHE_STERNE - tot % TRUHE_STERNE;
   $("truhe").className = "item" + (offen ? " fertig" : "");
   $("truhe").innerHTML = `<div class="ic">${offen ? "🎁" : "🧰"}</div><div class="tx"><b>${offen ? `${offen} Truhe${offen > 1 ? "n" : ""} bereit!` : `Noch ${rest} Sterne`}</b><span>Alle ${TRUHE_STERNE} Sterne eine Truhe mit Münzen und Booster</span><div class="balken"><i style="width:${offen ? 100 : 100 * (tot % TRUHE_STERNE) / TRUHE_STERNE}%"></i></div></div>`
@@ -1879,7 +1905,11 @@ function holeAbzeichen(a) {
   Wallet.add(ABZ_LOHN[st], "Abzeichen"); belohnungKlang();
   showToast(`${a.icon} ${a.name} Stufe ${st + 1}: +${ABZ_LOHN[st]} Münzen`); renderRewards();
 }
-$("radBtn").onclick = () => { initAudio(); dreheRad(); };
+$("radBtn").onclick = () => {
+  initAudio();
+  if (radFrei()) return dreheRad();
+  zeigeWerbung("gluecksrad", () => { werbungHeute().rad++; state.radExtra++; saveState(); renderRewards(); dreheRad(); });
+};
 
 /* Rangliste: Worker auf blasenblitz.wellapps.app (server/worker.js). Ohne Netz merkt sich das Spiel die Werte. */
 const RANG_API = location.hostname.endsWith("wellapps.app") ? "/api" : "https://blasenblitz.wellapps.app/api";
@@ -1937,6 +1967,49 @@ $("rankNameBtn").onclick = () => {
   $("rankName").classList.add("hidden"); setTimeout(ladeRang, 600);
 };
 
+/* Werbung: nur freiwillige Belohnungs-Videos über Google „H5 Games Ads“ (Ad Placement API, adBreak type "reward").
+   AD_CLIENT leer ⇒ Probe-Modus: statt Video ein 5-s-Platzhalter, damit man den Ablauf sieht. */
+const AD_CLIENT = "";          // AdSense-Kennung, z. B. "ca-pub-1234567890123456", sobald das Konto freigegeben ist
+const AD_TEST = true;          // Test-Anzeigen von Google (data-adbreak-test); nach der Freigabe auf false stellen
+const WERBUNG_PRO_TAG = 10, RAD_WERBUNG_PRO_TAG = 3;
+if (AD_CLIENT) {
+  window.adsbygoogle = window.adsbygoogle || [];
+  window.adBreak = window.adConfig = o => window.adsbygoogle.push(o);
+  const sc = document.createElement("script"); sc.async = true; sc.crossOrigin = "anonymous";
+  sc.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${AD_CLIENT}`;
+  sc.dataset.adClient = AD_CLIENT; if (AD_TEST) sc.dataset.adbreakTest = "on";
+  document.head.appendChild(sc);
+  window.adConfig({ preloadAdBreaks: "on", sound: "on" });
+}
+function werbungHeute() { if (state.werbung.tag !== todayStr()) state.werbung = { tag: todayStr(), n: 0, rad: 0 }; return state.werbung; }
+const werbungMoeglich = () => werbungHeute().n < WERBUNG_PRO_TAG;
+function zeigeWerbung(name, belohnung) {
+  if (!werbungMoeglich()) { showToast("Für heute keine Videos mehr"); return; }
+  const fertig = () => { werbungHeute().n++; saveState(); belohnung(); belohnungKlang(); };
+  if (AD_CLIENT && window.adBreak) {
+    let gegeben = false;
+    window.adBreak({
+      type: "reward", name,
+      beforeAd: () => { if (ac) ac.suspend(); }, afterAd: () => { if (ac && state.sound) ac.resume(); },
+      beforeReward: zeigen => zeigen(),
+      adViewed: () => { gegeben = true; fertig(); },
+      adDismissed: () => showToast("Video abgebrochen, keine Belohnung"),
+      adBreakDone: info => { if (!gegeben && info && info.breakStatus !== "dismissed" && info.breakStatus !== "viewed") showToast("Gerade kein Video da. Später nochmal versuchen."); },
+    });
+    return;
+  }
+  // Probe-Modus
+  const box = $("werbeProbe"); let n = 5; $("werbeZeit").textContent = n; box.classList.remove("hidden");
+  const iv = setInterval(() => { n--; $("werbeZeit").textContent = n; if (n <= 0) { clearInterval(iv); box.classList.add("hidden"); fertig(); } }, 1000);
+}
+/** Angebot im Ergebnis-Fenster: ein Knopf, der nach dem Video die Belohnung gibt und verschwindet. */
+function werbeAngebot(text, belohnung) {
+  const b = $("endAd");
+  if (!text || !werbungMoeglich()) { b.classList.add("hidden"); return; }
+  b.innerHTML = "🎬 " + text; b.classList.remove("hidden");
+  b.onclick = () => zeigeWerbung("ergebnis", () => { b.classList.add("hidden"); belohnung(); });
+}
+
 /* Einstellungen */
 function openSettings() {
   $("nameInput").value = state.name; $("cbToggle").checked = state.cb; $("vibToggle").checked = state.vib;
@@ -1962,6 +2035,7 @@ function renderShop() {
     list.appendChild(el);
   };
   const buy = (price, name, then) => { if (Wallet.spend(price, name)) { then(); saveState(); tone(880, 0.1, "square", 0.05); tone(1320, 0.12, "square", 0.05, 0, 0.08); renderShop(); } else showToast("Nicht genug Münzen"); };
+  if (werbungMoeglich()) row("🎬", "Gratis-Münzen", `Kurzes Video ansehen, +25 Münzen (heute noch ${WERBUNG_PRO_TAG - werbungHeute().n}×)`, `+25 ${coinIco()}`, "", () => zeigeWerbung("shop", () => { Wallet.add(25, "Video"); renderShop(); }));
   head("Booster (einmal pro Runde)");
   for (const bo of BOOSTERS) row(boIcon(bo), `${bo.name} · ${state.boost[bo.id] || 0}×`, bo.desc, `${coinIco()} ${bo.price}`, "", () => buy(bo.price, bo.name, () => { state.boost[bo.id] = (state.boost[bo.id] || 0) + 1; }));
   head("Kugel-Designs");
@@ -2217,6 +2291,7 @@ function finishDuel(won) {
   $("endScore").textContent = `${d.score[me]} : ${d.score[1 - me]}`;
   $("endNote").innerHTML = `<b class="coin">+${coins} ${coinIco()}</b> · ` + (bot ? `Stufe ${app.net.stufe}` : bilanzText(rivalName()));
   app.ergebnis = { titel: won ? "Duell gewonnen!" : "Duell verloren", unter: bot ? `gegen den Computer (${app.net.stufe})` : `gegen ${rivalName()}`, gross: `${d.score[me]} : ${d.score[1 - me]}`, sym: won ? "🏆" : "🤝" };
+  werbeAngebot("");
   $("endMain").textContent = "Revanche"; $("endMain").onclick = () => {
     if (!app.net) return toMenu("Verbindung getrennt.");
     if (app.role === "host") startDuelMatch(); else { app.net.send({ k: "again" }); $("endNote").textContent = "Warte auf deinen Freund …"; }

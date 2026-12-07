@@ -137,7 +137,10 @@ fs.mkdirSync(shots, { recursive: true });
   const vorRad = await page.evaluate(() => BL.Wallet.coins() + Object.values(BL.state.boost).reduce((a, b) => a + b, 0));
   await page.click("#radBtn"); await page.waitForTimeout(3900);
   const nachRad = await page.evaluate(() => BL.Wallet.coins() + Object.values(BL.state.boost).reduce((a, b) => a + b, 0));
-  check(nachRad > vorRad && await page.isDisabled("#radBtn"), `Glücksrad gibt etwas und ist danach für heute gesperrt (${await page.textContent("#radBtn")})`);
+  check(nachRad > vorRad && (await page.textContent("#radBtn")).includes("Video"), `Glücksrad gibt etwas, danach nur noch per Video (${await page.textContent("#radBtn")})`);
+  await page.click("#radBtn"); await page.waitForTimeout(5600);
+  check(await page.isVisible("#werbeProbe") === false && await page.evaluate(() => BL.state.werbung.rad === 1 && BL.state.werbung.n === 1), "Video (Probe) angesehen, Rad dreht nochmal");
+  await page.waitForTimeout(3800);
   await shot("13-belohnungen");
   check(await page.locator("#abzList .item").count() === 9, "Neun Abzeichen mit Fortschritt");
   await page.locator("#rewardPanel [data-back]").click();
@@ -151,6 +154,17 @@ fs.mkdirSync(shots, { recursive: true });
   check(await page.locator("#rankList .platz").count() === 3 && (await page.textContent("#rankNote")).includes("Platz 2"), "Rangliste zeigt Plätze und den eigenen Platz");
   await shot("14-rangliste");
   await page.locator("#rankPanel [data-back]").click();
+
+  // Verloren im Abenteuer: Video ansehen und weiterspielen
+  await page.evaluate(() => { BL.startGame("adv", 5); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { const g = BL.app.g; g.over = true; g.won = false; });
+  await page.waitForSelector("#endPanel:not(.hidden)", { timeout: 5000 });
+  check(await page.isVisible("#endAd") && (await page.textContent("#endAd")).includes("weiterspielen"), "Nach dem Verlieren: Angebot „Video: weiterspielen“");
+  await shot("15-weiterspielen");
+  await page.click("#endAd"); await page.waitForTimeout(5600);
+  check(await page.evaluate(() => BL.app.mode === "adv" && !BL.app.g.over && BL.app.g.rescued === 1) && !(await page.isVisible("#endPanel")), "Nach dem Video geht dieselbe Runde weiter");
+  await page.click("#quitBtn");
 
   // Level-Karte: geschwungener Weg, aktuelles Level hervorgehoben, gesperrte mit Schloss
   await page.click("#advBtn"); await page.waitForTimeout(300);

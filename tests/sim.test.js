@@ -195,6 +195,19 @@ function play(mode, opts, maxShots = 400) {
   check(mensch[0] >= 80 && mensch[9] < mensch[0] && Math.min(...mensch) >= 25, "Welten werden schwerer, bleiben aber machbar (W1 ≥ 80 %, keine unter 25 %)");
 }
 
+// 6d) Zweite Chance nach dem Video: unterste Reihen weg, Runde läuft weiter
+{
+  const g = new Game({ mode: "adv", seed: 1037, level: 37 }), bot = new Bot(5, 0.1, 0.2);
+  let guard = 0; while (!g.over && guard++ < 400000) { if (!g.shot) { const m = bot.think(g); g.fire(m.a); } g.step(); }
+  const vorher = g.b.count(), bosse = g.b.bosses();
+  if (!g.won) {
+    g.rescue();
+    check(!g.over && g.b.bottom() <= S.LOSE_Y - 2 * S.ROWH + 1 && g.b.count() < vorher && g.b.bosses() === bosse && g.rescued === 1, `Zweite Chance: ${vorher} → ${g.b.count()} Kugeln, Abstand zur Linie wieder da`);
+    g.fire(0); let n = 0; while (g.shot && n++ < 2000) g.step();
+    check(g.shots > 0, "Nach der zweiten Chance geht das Spiel normal weiter");
+  } else check(false, "Testpartie sollte verloren gehen");
+}
+
 // 7) Duell: Angriff erzeugt Müll beim Gegner
 {
   const g = new Game({ mode: "duel", seed: 9 });
