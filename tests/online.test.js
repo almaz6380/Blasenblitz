@@ -29,6 +29,8 @@ fs.mkdirSync(shots, { recursive: true });
 
   // Gastgeber lädt ein
   await host.goto(BASE);
+  await host.evaluate(() => { BL.state.name = "Anna"; });          // nur im Speicher: beide Fenster teilen localStorage
+  await guest.addInitScript(() => localStorage.setItem("bl_name", JSON.stringify("Ben")));
   await host.click("#duelBtn");
   await host.click("#hostBtn");
   await host.waitForFunction(() => document.getElementById("lobbyStatus").textContent.includes("Warte") || document.getElementById("lobbyStatus").classList.contains("err"), null, { timeout: wait });
@@ -44,6 +46,11 @@ fs.mkdirSync(shots, { recursive: true });
   const seeds = [await host.evaluate(() => BL.app.g.seed), await guest.evaluate(() => BL.app.g.seed)];
   check(seeds[0] === seeds[1], "Beide spielen dasselbe Feld (gleicher Seed)");
   await until(async () => (await host.evaluate(() => BL.app.duel.count <= 0)) && (await guest.evaluate(() => BL.app.duel.count <= 0)), 8000);
+
+  // Namen und Emojis
+  check(await until(async () => (await host.evaluate(() => BL.app.oppName)) === "Ben" && (await guest.evaluate(() => BL.app.oppName)) === "Anna"), "Beide sehen den Namen des anderen (Anna gegen Ben)");
+  await guest.bringToFront(); await guest.click("#emoBtn"); await guest.click('[data-emo="4"]');
+  check(await until(async () => await host.evaluate(() => (BL.app.emos || []).some(x => x.e === "🔥" && x.wer === "du"))), "Emoji vom Gast kommt beim Gastgeber an");
 
   // Gast schießt mit echtem Klick
   await guest.bringToFront();
@@ -83,6 +90,7 @@ fs.mkdirSync(shots, { recursive: true });
   check(notes[0].includes("+40") && notes[1].includes("+10"), `Münzen: Sieger +40, Verlierer +10 (${notes.map(n => n.split("·")[0].trim()).join(" / ")})`);
   check((await host.textContent("#endTitle")).includes("gewonnen") && !(await guest.textContent("#endTitle")).includes("gewonnen"), "Gastgeber hat gewonnen, Gast verloren");
   await guest.screenshot({ path: path.join(shots, `online-${MODE}-4-ende.png`) });
+  check(notes[0].includes("Du gegen Ben: 1 : 0") && notes[1].includes("Du gegen Anna: 0 : 1"), `Bilanz gegen den Freund (${notes.map(n => n.split("·")[1].trim()).join(" / ")})`);
 
   // Revanche vom Gast
   await guest.bringToFront(); await guest.click("#endMain");

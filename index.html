@@ -61,6 +61,12 @@
   .wallet { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; }
   .coin { color: var(--accent); }
   .stars { font-size: 34px; text-align: center; letter-spacing: 6px; }
+  .emo { position: absolute; left: 10px; bottom: 15%; z-index: 3; display: flex; flex-direction: column-reverse; gap: 6px; align-items: flex-start; }
+  .emo-knopf { width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(18,10,36,.7); font-size: 24px; padding: 0; }
+  .emo-wahl { display: flex; gap: 4px; background: rgba(18,10,36,.85); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px; }
+  .emo-wahl button { border: 0; background: none; font-size: 28px; padding: 2px 4px; }
+  #endShare { flex: none; width: 54px; }
+  .rivalen { font-size: 13px; color: var(--muted); text-align: center; }
   .gear { margin-left: 6px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.08); font-size: 18px; padding: 0; flex: none; }
   .gfx .gear { border: 0; background: url(grafik/knopf-rund.png) center / contain no-repeat; }
   .wallet #mStreak { margin-left: auto; }
@@ -157,6 +163,7 @@
   <canvas id="cv" width="720" height="1280"></canvas>
   <div class="toast" id="toast"></div>
   <button class="quit hidden" id="quitBtn" aria-label="Spiel verlassen">✕</button>
+  <div class="emo hidden" id="emoBar"><div class="emo-wahl hidden" id="emoWahl"></div><button class="emo-knopf" id="emoBtn" aria-label="Emoji schicken">😀</button></div>
 
   <!-- Hauptmenü -->
   <div class="panel" id="menuPanel">
@@ -206,6 +213,7 @@
     <button class="btn" id="endMain"></button>
     <div class="row">
       <button class="btn ghost" id="endAlt"></button>
+      <button class="btn ghost small" id="endShare" aria-label="Ergebnis als Bild teilen">📤</button>
       <button class="btn ghost" id="endMenu">Menü</button>
     </div>
   </div>
@@ -240,6 +248,7 @@
       <div class="bigcode" id="hostCode">----</div>
       <button class="btn alt" id="shareBtn">Einladung teilen</button>
     </div>
+    <div class="rivalen" id="lobbyRivalen"></div>
     <div class="status" id="lobbyStatus"></div>
     <button class="btn ghost" id="lobbyBack">Zurück</button>
   </div>
@@ -875,8 +884,9 @@ const state = {
   truhen: store.get("truhen", 0),               // geöffnete Sterne-Truhen
   abz: store.get("abz", {}),                    // Abzeichen → abgeholte Stufen
   stats: store.get("stats", { pop: 0, fall: 0, boss: 0, combo: 0, duel: 0, daily: 0 }),
+  rivalen: store.get("rivalen", {}),            // Name (klein) → [Siege, Niederlagen] gegen Freunde
 };
-const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut", "name", "cb", "vib", "rad", "radExtra", "truhen", "abz", "stats"]) store.set(k, state[k]); };
+const saveState = () => { for (const k of ["level", "stars", "best", "daily", "boost", "skins", "sound", "duelWins", "fails", "gift", "music", "tut", "name", "cb", "vib", "rad", "radExtra", "truhen", "abz", "stats", "rivalen"]) store.set(k, state[k]); };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /* ================================================================
@@ -1362,7 +1372,7 @@ function drawHud(g) {
     const d = app.duel, me = app.role === "host" ? 0 : 1;
     drawMini(d.opp, CW - 100, 14, 0.12);
     text(`${d.score[me]} : ${d.score[1 - me]}`, 470, 60, 40, "#fff", "center", 900);
-    text(app.net && app.net.bot ? "Du · Computer" : "Du · Freund", 470, 96, 18, "#b3a9cc", "center", 700);
+    text(`${state.name || "Du"} · ${app.net && app.net.bot ? "Computer" : rivalName()}`.slice(0, 30), 470, 96, 18, "#b3a9cc", "center", 700);
     if (d.opp) text(`${(d.oppScore || 0).toLocaleString("de-DE")}`, CW - 52, 134, 16, "#ff7ab8", "center", 700);
   } else {
     const c = Wallet.coins() + g.coins;
@@ -1427,7 +1437,9 @@ function render(t) {
   ctx.globalAlpha = 1;
   if (app.flash > 0) { ctx.fillStyle = `rgba(255,255,220,${app.flash * 1.6})`; ctx.fillRect(0, 0, CW, CH); }
   if (app.mode === "menu") drawMenuLogo(t);
-  else if (g) { drawHud(g); drawOverlay(t); drawTutorial(t); }
+  else if (g) { drawHud(g); drawOverlay(t); drawTutorial(t); if (app.mode === "duel") drawEmos(1 / 60); }
+  const emoAn = app.mode === "duel" && !app.endShown && !!app.net;
+  if ($("emoBar").classList.contains("hidden") === emoAn) { $("emoBar").classList.toggle("hidden", !emoAn); if (!emoAn) $("emoWahl").classList.add("hidden"); }
   ctx.restore();
 }
 
@@ -1656,6 +1668,7 @@ function finishSolo() {
       const neu = g.level >= state.level;
       if (neu) state.level = g.level + 1;
       title = `<span class="win">Level ${g.level} geschafft!</span>`; starsTxt = starsHtml(st);
+      app.ergebnis = { titel: `Level ${g.level} geschafft!`, unter: `Welt ${weltVon(g.level)} · ${WELTEN[weltVon(g.level) - 1].name}`, gross: g.score.toLocaleString("de-DE") + " Punkte", sterne: st, welt: weltVon(g.level) };
       main = g.level >= MAX_LEVEL ? ["Alle Welten geschafft!", () => openLevels()] : ["Weiter: Level " + (g.level + 1), () => openPre("adv", g.level + 1)];
       if (neu && g.level % WELT_GROESSE === 0) { // Welt geschafft: großer Bonus, nächste Welt geht auf
         coins += 500;
@@ -1665,6 +1678,7 @@ function finishSolo() {
       delete state.fails[g.level];
     } else {
       title = `<span class="lose">Die Kugeln sind unten angekommen</span>`;
+      app.ergebnis = { titel: `Level ${g.level}`, unter: "Fast! Schaffst du es?", gross: g.score.toLocaleString("de-DE") + " Punkte", welt: weltVon(g.level) };
       main = ["Nochmal", () => openPre("adv", g.level)];
       // Hilfe bei Frust: nach 2 Niederlagen im selben Level gibt es einmal die lange Zielhilfe geschenkt
       state.fails[g.level] = (state.fails[g.level] || 0) + 1;
@@ -1675,6 +1689,7 @@ function finishSolo() {
     const rec = g.score > state.best; if (rec) state.best = g.score;
     coins += Math.min(60, Math.floor(g.score / 400));
     title = rec ? `<span class="win">Neuer Rekord!</span>` : "Vorbei!";
+    app.ergebnis = { titel: rec ? "Neuer Rekord im Endlos-Modus!" : "Endlos-Modus", unter: `${g.shots} Schüsse · beste Combo ${g.bestStreak}`, gross: g.score.toLocaleString("de-DE") + " Punkte", sym: "♾️" };
     note = `${g.shots} Schüsse · ${Math.round(g.t)} Sekunden · beste Combo ${g.bestStreak}`;
     main = ["Nochmal", () => openPre("endless", 1)]; alt = ["Shop", openShop];
   } else {
@@ -1691,9 +1706,48 @@ function finishSolo() {
   $("endAlt").textContent = alt[0]; $("endAlt").onclick = alt[1];
   showPanel("endPanel");
 }
+/* Ergebnis als Bild: Karte 720 × 960 mit Hintergrund, Logo, Ergebnis und Link; über das Teilen-Menü oder als Download */
+const SPIEL_URL = "https://blasenblitz.wellapps.app/";
+function ergebnisBild(e) {
+  const c = document.createElement("canvas"); c.width = 720; c.height = 960; const g = c.getContext("2d");
+  const bg = e.welt ? weltBild(e.welt) : IMG.spiel;
+  if (bg) g.drawImage(bg, 0, 0, CW, CH, 0, -120, 720, 1280);
+  else { const gr = g.createLinearGradient(0, 0, 0, 960); gr.addColorStop(0, "#2a1458"); gr.addColorStop(1, "#0d0820"); g.fillStyle = gr; g.fillRect(0, 0, 720, 960); }
+  g.fillStyle = "rgba(10,6,22,0.35)"; g.fillRect(0, 0, 720, 960);
+  const t = (s, y, size, col, w = 900) => { g.font = `${w} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = col; g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 10; g.fillText(s, 360, y); g.shadowBlur = 0; };
+  if (IMG.logo) { const w = 560, h = w * IMG.logo.height / IMG.logo.width; g.drawImage(IMG.logo, 80, 70, w, h); } else t("Blasenblitz", 140, 90, "#fff");
+  g.fillStyle = "rgba(18,10,36,0.72)"; g.beginPath(); g.roundRect ? g.roundRect(50, 300, 620, 470, 36) : g.rect(50, 300, 620, 470); g.fill();
+  g.strokeStyle = "rgba(255,211,77,0.6)"; g.lineWidth = 4; g.stroke();
+  t(e.titel, 370, e.titel.length > 22 ? 38 : 48, "#fff");
+  t(e.unter || "", 425, 28, "#ffd34d", 800);
+  if (e.sterne !== undefined) for (let i = 0; i < 3; i++) {
+    const x = 360 + (i - 1) * 120, y = 545, sz = i === 1 ? 120 : 100;
+    g.globalAlpha = i < e.sterne ? 1 : 0.25;
+    if (IMG["symbol-stern"]) g.drawImage(IMG["symbol-stern"], x - sz / 2, y - sz / 2, sz, sz); else t("★", y, sz, "#ffd34d");
+    g.globalAlpha = 1;
+  } else t(e.sym || "🫧", 545, 110, "#fff");
+  t(e.gross, 690, 64, "#fff");
+  t("Schaffst du mehr?", 850, 34, "#fff", 800);
+  t(SPIEL_URL.replace("https://", "").replace(/\/$/, ""), 900, 28, "#ffd34d", 800);
+  return c;
+}
+async function teileErgebnis() {
+  const e = app.ergebnis; if (!e) return;
+  const c = ergebnisBild(e), text = `🫧 Blasenblitz: ${e.titel} – ${e.gross}. Schaffst du mehr? ${SPIEL_URL}`;
+  const blob = await new Promise(ok => c.toBlob(ok, "image/png"));
+  const file = blob && typeof File === "function" ? new File([blob], "blasenblitz.png", { type: "image/png" }) : null;
+  try {
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    if (navigator.share) { await navigator.share({ text }); return; }
+  } catch (err) { if (err && err.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "blasenblitz.png"; a.click();
+  showToast("Bild gespeichert");
+}
+$("endShare").onclick = teileErgebnis;
 function showDailyResult(coins) {
   const d = state.daily;
   $("endTitle").innerHTML = `📅 Tages-Rätsel ${d.day.split("-").reverse().join(".")}`;
+  app.ergebnis = { titel: `Tages-Rätsel ${d.day.split("-").reverse().join(".")}`, unter: d.won ? "Feld leer geräumt!" : "Alle spielen dasselbe Feld", gross: d.score.toLocaleString("de-DE") + " Punkte", sym: d.won ? "✅" : "📅" };
   $("endStars").textContent = d.won ? "✅" : "🧱"; $("endStars").classList.remove("hidden");
   $("endScore").textContent = d.score.toLocaleString("de-DE") + " Punkte";
   $("endNote").innerHTML = (coins ? `<b class="coin">+${coins} ${coinIco()}</b><br>` : "") + "Morgen gibt es ein neues Feld. Alle spielen dasselbe: Vergleiche dich mit Freunden!";
@@ -1702,7 +1756,7 @@ function showDailyResult(coins) {
   showPanel("endPanel");
 }
 async function shareDaily() {
-  const d = state.daily, url = location.origin + location.pathname;
+  const d = state.daily, url = SPIEL_URL;
   const msg = `🫧 Blasenblitz Tages-Rätsel ${d.day.split("-").reverse().join(".")}: ${d.score.toLocaleString("de-DE")} Punkte ${d.won ? "✅ Feld leer" : ""}\nSchaffst du mehr? ${url}`;
   try { if (navigator.share) { await navigator.share({ text: msg }); return; } } catch { return; }
   try { await navigator.clipboard.writeText(msg); showToast("Ergebnis kopiert"); } catch { showToast("Teilen nicht möglich"); }
@@ -1932,14 +1986,14 @@ function makeBotOpponent(stufe) {
       t.g = new Game({ mode: "duel", seed: m.seed }); t.ai = new Bot((m.seed ^ 0x5bd1e995) >>> 0, cfg.skill, cfg.err);
       t.wait = cfg.wait; t.acc = 0; t.sentOver = false; t.paused = false;
     } else if (m.k === "atk") { if (t.g && !t.g.over) t.g.addGarbage(m.n); }
-    else if (m.k === "round") t.paused = true;
+    else if (m.k === "round") { t.paused = true; if (Math.random() < 0.6) reply({ k: "emo", e: m.w === 1 ? (Math.random() < 0.5 ? 1 : 0) : (Math.random() < 0.5 ? 2 : 5) }); }
   };
   t.tick = dt => {
     const g = t.g, d = app.duel;
     if (!g || t.paused || t.closed || !d || d.count > 0 || d.decided) return;
     if (!g.over && !g.shot) { t.wait -= dt; if (t.wait <= 0) { const m = t.ai.think(g); if (m.swap) g.swap(); g.fire(m.a); t.wait = cfg.wait * (0.8 + Math.random() * 0.4); } }
     t.acc += dt;
-    while (t.acc >= DT) { t.acc -= DT; g.step(); for (const e of g.events) if (e.e === "atk") reply({ k: "atk", n: e.n }); g.events.length = 0; }
+    while (t.acc >= DT) { t.acc -= DT; g.step(); for (const e of g.events) if (e.e === "atk") { reply({ k: "atk", n: e.n }); if (e.n >= 4 && Math.random() < 0.3) reply({ k: "emo", e: 4 }); } g.events.length = 0; }
     t.miniT -= dt; if (t.miniT <= 0) { t.miniT = 0.5; reply({ k: "mini", m: g.mini(), s: g.score }); }
     if (g.over && !t.sentOver) { t.sentOver = true; reply({ k: "over", s: g.score }); }
   };
@@ -1948,15 +2002,17 @@ function makeBotOpponent(stufe) {
 function startBotDuel(stufe) {
   initAudio(); closeNet();
   app.role = "host"; app.code = "";
-  app.net = makeBotOpponent(stufe); app.net.onmessage = onNet;
+  app.net = makeBotOpponent(stufe); app.net.onmessage = onNet; app.oppName = "Computer";
   startDuelMatch();
 }
 function lobbyStatus(msg, err) { const s = $("lobbyStatus"); s.textContent = msg; s.className = "status" + (err ? " err" : ""); }
 function openLobby() {
   $("lobbyStart").classList.remove("hidden"); $("lobbyHost").classList.add("hidden"); lobbyStatus("");
+  const rv = Object.entries(state.rivalen).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]).slice(0, 4);
+  $("lobbyRivalen").innerHTML = rv.length ? "Bilanz: " + rv.map(([n, r]) => `${n[0].toUpperCase() + n.slice(1)} <b>${r[0]}:${r[1]}</b>`).join(" · ") : (state.name ? "" : "Tipp: Gib unter ⚙️ deinen Namen ein, dann sieht dein Freund ihn.");
   showPanel("lobbyPanel");
 }
-function closeNet() { if (app.net) { try { app.net.close(); } catch {} app.net = null; } }
+function closeNet() { if (app.net) { try { app.net.close(); } catch {} app.net = null; } app.oppName = ""; app.emos = []; }
 function hostGame(tries = 0) {
   initAudio(); closeNet();
   app.role = "host"; app.code = String(1000 + Math.floor(Math.random() * 9000));
@@ -1981,7 +2037,7 @@ function joinGame(code) {
   showPanel("lobbyPanel"); $("lobbyStart").classList.remove("hidden"); $("lobbyHost").classList.add("hidden");
   lobbyStatus("Verbinde mit " + code + " …");
   const net = (app.net = makeTransport(code, "guest"));
-  net.onopen = () => { lobbyStatus("Verbunden! Gleich geht's los …"); net.send({ k: "hello" }); };
+  net.onopen = () => { lobbyStatus("Verbunden! Gleich geht's los …"); net.send({ k: "hello", n: state.name }); };
   net.onmessage = onNet;
   net.onclose = () => { if (app.net === net) toMenu("Verbindung getrennt."); };
   net.onerror = err => { if (app.net !== net) return; lobbyStatus(err === "peer-unavailable" ? "Kein Spiel mit diesem Code gefunden." : err === "lib" ? "Online-Modus braucht Internet." : "Verbindung fehlgeschlagen.", true); };
@@ -1993,7 +2049,7 @@ function startDuelMatch() {   // nur Gastgeber
 function nextRound() {        // nur Gastgeber
   const d = app.duel; d.round++;
   const seed = (Math.random() * 4294967296) >>> 0;
-  app.net.send({ k: "start", seed, round: d.round, score: d.score });
+  app.net.send({ k: "start", seed, round: d.round, score: d.score, n: state.name });
   beginDuelRound(seed, d.round, d.score);
 }
 function beginDuelRound(seed, round, score) {
@@ -2003,9 +2059,36 @@ function beginDuelRound(seed, round, score) {
   app.mode = "duel"; state.boostActive = null;
   app.g = new Game({ mode: "duel", seed });
 }
+/* Emojis im Duell: feste Auswahl (kein freier Text), höchstens eins pro 1,5 s */
+const EMOJIS = ["👍", "😂", "😮", "😡", "🔥", "🤝"];
+let emoZeit = 0;
+function zeigeEmo(e, wer) { app.emos = (app.emos || []).filter(x => x.wer !== wer); app.emos.push({ e, wer, t: 0 }); }
+function schickeEmo(i) {
+  const jetzt = performance.now(); if (jetzt - emoZeit < 1500 || !app.net || app.mode !== "duel") return;
+  emoZeit = jetzt; app.net.send({ k: "emo", e: i }); zeigeEmo(EMOJIS[i], "ich"); $("emoWahl").classList.add("hidden"); tone(880, 0.06, "sine", 0.05);
+}
+$("emoWahl").innerHTML = EMOJIS.map((e, i) => `<button data-emo="${i}">${e}</button>`).join("");
+for (const b of $("emoWahl").querySelectorAll("button")) b.onclick = () => schickeEmo(+b.dataset.emo);
+$("emoBtn").onclick = () => $("emoWahl").classList.toggle("hidden");
+function drawEmos(dt) {
+  if (!app.emos) return;
+  for (const x of app.emos) {
+    x.t += dt; const a = x.t < 0.2 ? x.t / 0.2 : x.t > 1.8 ? Math.max(0, (2.2 - x.t) / 0.4) : 1, hop = Math.sin(Math.min(x.t, 0.5) * Math.PI * 4) * 8 * (1 - Math.min(x.t, 0.5) * 2);
+    ctx.globalAlpha = a;
+    if (x.wer === "ich") text(x.e, 190, CH * 0.8 - 40 - hop, 54, "#fff");
+    else text(x.e, CW - 100 + W * 0.06, 150 - hop, 70, "#fff");
+    ctx.globalAlpha = 1;
+  }
+  app.emos = app.emos.filter(x => x.t < 2.2);
+}
+/** Bilanz gegen jeden Freund (nach Namen); ohne Namen zählt „Freund“. */
+const rivalName = () => app.oppName || "Freund";
+function bilanzText(n) { const r = state.rivalen[n.toLowerCase()]; return r ? `Du gegen ${n}: ${r[0]} : ${r[1]}` : ""; }
 function onNet(m) {
   if (!m || !m.k) return;
   const d = app.duel;
+  if (m.n && (m.k === "hello" || m.k === "start")) app.oppName = saubererName(m.n) || app.oppName;
+  if (m.k === "emo") { if (EMOJIS[m.e]) zeigeEmo(EMOJIS[m.e], "du"); return; }
   if (m.k === "start") { beginDuelRound(m.seed, m.round, m.score); }
   else if (m.k === "atk") { if (app.g && app.mode === "duel" && !app.g.over) app.g.addGarbage(m.n); }
   else if (m.k === "mini") { if (d) { d.opp = m.m; d.oppScore = m.s; } }
@@ -2041,14 +2124,17 @@ function finishDuel(won) {
   app.endShown = true; $("quitBtn").classList.add("hidden");
   const bot = !!(app.net && app.net.bot), coins = bot ? (won ? 20 : 5) : won ? 40 : 10;
   Wallet.add(coins, bot ? "Duell gegen Computer" : "Duell");
-  if (won) { Wallet.progress("win", 1); if (!bot) state.duelWins++; state.stats.duel++; saveState(); }
+  if (won) { Wallet.progress("win", 1); if (!bot) state.duelWins++; state.stats.duel++; }
+  if (!bot) { const key = rivalName().toLowerCase(), r = state.rivalen[key] || [0, 0]; r[won ? 0 : 1]++; state.rivalen[key] = r; }
+  saveState();
   const d = app.duel, me = app.role === "host" ? 0 : 1;
   d.banner = "";
   const gegner = bot ? "Der Computer" : "Dein Freund";
   $("endTitle").innerHTML = won ? `<span class="win">Du hast das Duell gewonnen!</span>` : `<span class="lose">${gegner} war diesmal besser</span>`;
   $("endStars").textContent = won ? "🏆" : "🤝"; $("endStars").classList.remove("hidden");
   $("endScore").textContent = `${d.score[me]} : ${d.score[1 - me]}`;
-  $("endNote").innerHTML = `<b class="coin">+${coins} ${coinIco()}</b> · ` + (bot ? `Stufe ${app.net.stufe}` : `Duell-Siege insgesamt: ${state.duelWins}`);
+  $("endNote").innerHTML = `<b class="coin">+${coins} ${coinIco()}</b> · ` + (bot ? `Stufe ${app.net.stufe}` : bilanzText(rivalName()));
+  app.ergebnis = { titel: won ? "Duell gewonnen!" : "Duell verloren", unter: bot ? `gegen den Computer (${app.net.stufe})` : `gegen ${rivalName()}`, gross: `${d.score[me]} : ${d.score[1 - me]}`, sym: won ? "🏆" : "🤝" };
   $("endMain").textContent = "Revanche"; $("endMain").onclick = () => {
     if (!app.net) return toMenu("Verbindung getrennt.");
     if (app.role === "host") startDuelMatch(); else { app.net.send({ k: "again" }); $("endNote").textContent = "Warte auf deinen Freund …"; }
@@ -2156,7 +2242,7 @@ $("shareBtn").onclick = async () => {
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => { refreshMenu(); showPanel("menuPanel"); };
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
-window.BL = { app, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y, GRAFIK, IMG, grafikDatei };
+window.BL = { app, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y, GRAFIK, IMG, grafikDatei, ergebnisBild, saveState };
 
 toMenu();
 if (params.get("join")) { $("codeInput").value = params.get("join"); joinGame(params.get("join")); history.replaceState(null, "", location.pathname + (LOCAL_NET ? "?net=local" : "")); }
