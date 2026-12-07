@@ -48,7 +48,7 @@
   .btn.small { width: auto; padding: 8px 12px; font-size: 14px; border-radius: 10px; flex: none; }
   .btn:disabled { background: #3a3150; color: #91889f; }
   .row { display: flex; gap: 8px; align-items: center; }
-  .row > .btn { flex: 1; white-space: nowrap; }
+  .row > .btn { flex: 1; min-width: 0; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
   .row > .btn.small { flex: none; }
   .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .note { font-size: 13px; color: var(--muted); line-height: 1.4; text-align: center; }
@@ -70,6 +70,7 @@
   .lv:disabled { opacity: .35; }
   .item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--line); }
   .item .ic { font-size: 26px; width: 40px; text-align: center; flex: none; }
+  .ic-img { width: 40px; height: 40px; display: block; }
   .item canvas { position: static; width: 40px; height: 40px; flex: none; }
   .item .tx { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
   .item .tx b { display: block; font-size: 15px; }
@@ -83,6 +84,13 @@
   .help { font-size: 13.5px; line-height: 1.45; color: #e1dbef; }
   .help h3 { margin: 4px 0 6px; font-size: 16px; color: var(--text); }
   .help ul { margin: 0 0 8px; padding-left: 18px; }
+  .ico { height: 1.6em; width: auto; vertical-align: middle; margin: -0.35em 6px -0.3em 0; }
+  .btn.small .ico { margin-right: 0; }
+  .btn.ghost .ico { height: 1.4em; margin-right: 3px; }
+  .ico.off { opacity: .35; filter: grayscale(1); }
+  .coin-ico { height: 1.15em; width: auto; vertical-align: -0.25em; }
+  .stars img { height: 46px; margin: 0 3px; }
+  .stars img.leer { opacity: .25; filter: grayscale(1); }
   .toast { position: absolute; top: 13%; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line);
     padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; transition: opacity .3s; pointer-events: none; opacity: 0; z-index: 5; }
   .quit { position: absolute; left: 10px; top: max(10px, env(safe-area-inset-top)); width: 38px; height: 38px; border-radius: 50%;
@@ -97,7 +105,7 @@
 
   <!-- Hauptmenü -->
   <div class="panel" id="menuPanel">
-    <div class="wallet"><span>🪙 <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span></div>
+    <div class="wallet"><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span></div>
     <button class="btn" id="advBtn">🗺️ Abenteuer</button>
     <div class="row">
       <button class="btn alt" id="endlessBtn">♾️ Endlos</button>
@@ -146,14 +154,14 @@
 
   <!-- Shop -->
   <div class="panel tall hidden" id="shopPanel">
-    <div class="wallet"><span class="title">🛒 Shop</span><span>🪙 <span class="coin" id="sCoins">0</span></span></div>
+    <div class="wallet"><span class="title"><span data-ico="symbol-shop">🛒</span> Shop</span><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="sCoins">0</span></span></div>
     <div class="scroll" id="shopList"></div>
     <button class="btn ghost" data-back>Zurück</button>
   </div>
 
   <!-- Aufgaben und Tagesbonus -->
   <div class="panel hidden" id="tasksPanel">
-    <div class="wallet"><span class="title">✅ Aufgaben</span><span>🪙 <span class="coin" id="tCoins">0</span></span></div>
+    <div class="wallet"><span class="title"><span data-ico="symbol-aufgaben">✅</span> Aufgaben</span><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="tCoins">0</span></span></div>
     <div id="taskList" style="display:flex;flex-direction:column;gap:7px"></div>
     <div class="note">Jeden Tag gibt es neue Aufgaben. Mit den Münzen kaufst du im Shop Booster und Designs.</div>
     <button class="btn ghost" data-back>Zurück</button>
@@ -689,6 +697,19 @@ const COLORS = [
   ["#3ddc84", "#c4f7da", "#11804a"], ["#3da5ff", "#c4e3ff", "#0c4f9c"], ["#b065ff", "#e6d0ff", "#5b1ea8"],
 ];
 const sprites = new Map();
+/* Grafiken aus grafik/ (mit Gemini erzeugt, freigestellt mit werkzeug/freistellen.js).
+   Fehlt eine Datei oder lädt sie nicht, bleibt die gezeichnete Fassung bzw. das Emoji. */
+const GRAFIK = ["kugel-0", "kugel-1", "kugel-2", "kugel-3", "kugel-4", "kugel-5", "bombe",
+  "symbol-endlos", "symbol-taeglich", "symbol-duell", "symbol-shop", "symbol-aufgaben", "symbol-muenze", "symbol-stern", "symbol-ton", "symbol-hilfe"];
+const IMG = {};
+for (const n of GRAFIK) { const im = new Image(); im.onload = () => { IMG[n] = im; onGrafik(); }; im.src = `grafik/${n}.png`; }
+function onGrafik() { sprites.clear(); applyIcons(); if (app.mode === "menu") refreshMenu(); }  // Bilder laden erst nach dem Skript, app existiert dann schon
+/** HTML für ein Symbol: Bild, wenn geladen, sonst das Emoji. */
+function ico(name, emoji, cls = "ico") { return IMG[name] ? `<img class="${cls}" src="grafik/${name}.png" alt="">` : emoji; }
+const coinIco = () => ico("symbol-muenze", "🪙", "coin-ico");
+function applyIcons() { for (const el of document.querySelectorAll("[data-ico]")) if (IMG[el.dataset.ico]) el.innerHTML = el.dataset.ico === "symbol-muenze" ? coinIco() : ico(el.dataset.ico, ""); }
+const boIcon = bo => bo.id === "bomb" ? ico("bombe", bo.icon, "ic-img") : bo.icon;
+function starsHtml(n) { return IMG["symbol-stern"] ? [0, 1, 2].map(i => `<img src="grafik/symbol-stern.png" alt="" class="${i < n ? "" : "leer"}">`).join("") : "★".repeat(n) + "☆".repeat(3 - n); }
 function sprite(key, draw) {
   let c = sprites.get(key);
   if (!c) { c = document.createElement("canvas"); c.width = c.height = 4 * R; const g = c.getContext("2d"); g.translate(2 * R, 2 * R); g.scale(2, 2); draw(g); sprites.set(key, c); }
@@ -738,7 +759,8 @@ function ballSprite(v, skin) {
     g.strokeStyle = "rgba(30,24,44,0.75)"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-12, -14); g.lineTo(-2, -2); g.lineTo(-8, 8); g.moveTo(-2, -2); g.lineTo(10, 4); g.lineTo(14, 14); g.stroke();
   });
   return sprite(`${skin}:${v.k}:${v.ice ? 1 : 0}:${v.coin ? 1 : 0}`, g => {
-    drawBallArt(g, v.k, skin);
+    if (skin === "glanz" && IMG["kugel-" + v.k]) g.drawImage(IMG["kugel-" + v.k], -R, -R, 2 * R, 2 * R);
+    else drawBallArt(g, v.k, skin);
     if (v.coin) {
       g.fillStyle = "#ffd34d"; g.strokeStyle = "#a87a00"; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.stroke();
       g.fillStyle = "#a87a00"; g.font = "bold 14px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("M", 0, 1);
@@ -754,7 +776,8 @@ function ballSprite(v, skin) {
 }
 function specialSprite(s) {
   return sprite("sp:" + s, g => {
-    if (s === "bomb") {
+    if (s === "bomb" && IMG.bombe) g.drawImage(IMG.bombe, -R * 1.08, -R * 1.08, 2.16 * R, 2.16 * R);
+    else if (s === "bomb") {
       gloss(g, "#3a3346", "#8b84a0", "#0e0b14"); shine(g);
       g.strokeStyle = "#c9a26b"; g.lineWidth = 4; g.beginPath(); g.moveTo(8, -R + 6); g.quadraticCurveTo(16, -R - 2, 22, -R + 2); g.stroke();
       g.fillStyle = "#ffd34d"; g.beginPath(); g.arc(23, -R + 2, 5, 0, 7); g.fill(); g.fillStyle = "#ff6a3c"; g.beginPath(); g.arc(23, -R + 2, 2.5, 0, 7); g.fill();
@@ -971,7 +994,8 @@ function drawHud(g) {
   } else {
     const c = Wallet.coins() + g.coins;
     pill(CW - 176, 16, 160, 46, "rgba(0,0,0,0.35)", "rgba(255,211,77,0.5)");
-    text(`🪙 ${c}`, CW - 96, 40, 24, "#ffd34d");
+    if (IMG["symbol-muenze"]) { ctx.drawImage(IMG["symbol-muenze"], CW - 172, 18, 42, 42); text(String(c), CW - 82, 40, 26, "#ffd34d"); }
+    else text(`🪙 ${c}`, CW - 96, 40, 24, "#ffd34d");
   }
 }
 function drawOverlay(t) {
@@ -1063,12 +1087,15 @@ function refreshMenu() {
   const s = Wallet.streak();
   $("mStreak").textContent = s > 1 ? `🔥 ${s} Tage in Folge` : "";
   $("advBtn").textContent = `🗺️ Abenteuer · Level ${Math.min(state.level, levelCap())}`;
-  $("endlessBtn").textContent = state.best ? `♾️ Endlos · ${state.best.toLocaleString("de-DE")}` : "♾️ Endlos";
+  $("endlessBtn").innerHTML = ico("symbol-endlos", "♾️") + (state.best ? ` ${state.best.toLocaleString("de-DE")}` : " Endlos");
   const dd = state.daily.day === todayStr();
-  $("dailyBtn").textContent = dd ? `📅 ${state.daily.score.toLocaleString("de-DE")}` : "📅 Täglich";
+  $("dailyBtn").innerHTML = ico("symbol-taeglich", "📅") + (dd ? ` ${state.daily.score.toLocaleString("de-DE")}` : " Täglich");
+  $("duelBtn").innerHTML = ico("symbol-duell", "👥") + " Online-Duell";
+  $("shopBtn").innerHTML = ico("symbol-shop", "🛒") + " Shop";
   const open = Wallet.tasks().filter(t => t.prog >= t.n && !t.claimed).length + (Wallet.bonusOpen() ? 1 : 0);
-  $("tasksBtn").textContent = open ? `🎁 Aufgaben ${open}` : "✅ Aufgaben";
-  $("soundBtn").textContent = state.sound ? "🔊" : "🔇";
+  $("tasksBtn").innerHTML = ico("symbol-aufgaben", open ? "🎁" : "✅") + (open ? ` Aufgaben ${open}` : " Aufgaben");
+  $("soundBtn").innerHTML = IMG["symbol-ton"] ? `<img class="ico${state.sound ? "" : " off"}" src="grafik/symbol-ton.png" alt="">` : state.sound ? "🔊" : "🔇";
+  $("helpBtn").innerHTML = ico("symbol-hilfe", "❓");
 }
 Wallet.onChange(() => { $("mCoins").textContent = Wallet.coins(); $("sCoins").textContent = Wallet.coins(); $("tCoins").textContent = Wallet.coins(); });
 const levelCap = () => Math.max(30, state.level);
@@ -1115,9 +1142,9 @@ function renderPreBoosts() {
   for (const bo of BOOSTERS) {
     const have = state.boost[bo.id] || 0, on = !!pre.use[bo.id];
     const el = document.createElement("div"); el.className = "item" + (on ? " on" : "");
-    el.innerHTML = `<div class="ic">${bo.icon}</div><div class="tx"><b>${bo.name} · ${have}×</b><span>${bo.desc}</span></div>`;
+    el.innerHTML = `<div class="ic">${boIcon(bo)}</div><div class="tx"><b>${bo.name} · ${have}×</b><span>${bo.desc}</span></div>`;
     const btn = document.createElement("button"); btn.className = "btn small " + (on ? "" : "ghost");
-    btn.textContent = on ? "✓ An" : have ? "Nutzen" : `🪙 ${bo.price}`;
+    btn.innerHTML = on ? "✓ An" : have ? "Nutzen" : `${coinIco()} ${bo.price}`;
     btn.onclick = () => {
       if (on) pre.use[bo.id] = false;
       else if (have) pre.use[bo.id] = true;
@@ -1163,7 +1190,7 @@ function finishSolo() {
       coins += 10 + 5 * st;
       state.stars[g.level] = Math.max(state.stars[g.level] || 0, st);
       if (g.level >= state.level) state.level = g.level + 1;
-      title = `<span class="win">Level ${g.level} geschafft!</span>`; starsTxt = "★".repeat(st) + "☆".repeat(3 - st);
+      title = `<span class="win">Level ${g.level} geschafft!</span>`; starsTxt = starsHtml(st);
       main = ["Weiter: Level " + (g.level + 1), () => openPre("adv", g.level + 1)];
       note = st < 3 ? `Für ${st + 1} Sterne: ${(g.n0 * (st === 1 ? 30 : 45)).toLocaleString("de-DE")} Punkte` : "Volle Sterne!";
     } else {
@@ -1184,9 +1211,9 @@ function finishSolo() {
   }
   saveState();
   if (coins > 0) Wallet.add(coins, app.mode === "adv" ? "Level" : "Endlos");
-  $("endTitle").innerHTML = title; $("endStars").textContent = starsTxt; $("endStars").classList.toggle("hidden", !starsTxt);
+  $("endTitle").innerHTML = title; $("endStars").innerHTML = starsTxt; $("endStars").classList.toggle("hidden", !starsTxt);
   $("endScore").textContent = g.score.toLocaleString("de-DE") + " Punkte";
-  $("endNote").innerHTML = `${note ? note + "<br>" : ""}<b class="coin">+${coins} 🪙</b> · jetzt ${Wallet.coins()} Münzen`;
+  $("endNote").innerHTML = `${note ? note + "<br>" : ""}<b class="coin">+${coins} ${coinIco()}</b> · jetzt ${Wallet.coins()} Münzen`;
   $("endMain").textContent = main[0]; $("endMain").onclick = main[1];
   $("endAlt").textContent = alt[0]; $("endAlt").onclick = alt[1];
   showPanel("endPanel");
@@ -1196,7 +1223,7 @@ function showDailyResult(coins) {
   $("endTitle").innerHTML = `📅 Tages-Rätsel ${d.day.split("-").reverse().join(".")}`;
   $("endStars").textContent = d.won ? "✅" : "🧱"; $("endStars").classList.remove("hidden");
   $("endScore").textContent = d.score.toLocaleString("de-DE") + " Punkte";
-  $("endNote").innerHTML = (coins ? `<b class="coin">+${coins} 🪙</b><br>` : "") + "Morgen gibt es ein neues Feld. Alle spielen dasselbe: Vergleiche dich mit Freunden!";
+  $("endNote").innerHTML = (coins ? `<b class="coin">+${coins} ${coinIco()}</b><br>` : "") + "Morgen gibt es ein neues Feld. Alle spielen dasselbe: Vergleiche dich mit Freunden!";
   $("endMain").textContent = "Ergebnis teilen"; $("endMain").onclick = shareDaily;
   $("endAlt").textContent = "Abenteuer"; $("endAlt").onclick = openLevels;
   showPanel("endPanel");
@@ -1223,22 +1250,22 @@ function renderShop() {
     const el = document.createElement("div"); el.className = "item" + (cls === "on" ? " on" : "");
     if (typeof icon === "string") el.innerHTML = `<div class="ic">${icon}</div>`; else el.appendChild(icon);
     const tx = document.createElement("div"); tx.className = "tx"; tx.innerHTML = `<b>${title}</b><span>${desc}</span>`; el.appendChild(tx);
-    const b = document.createElement("button"); b.className = "btn small" + (cls === "ghost" || cls === "on" ? " ghost" : ""); b.textContent = btnText; b.onclick = fn; el.appendChild(b);
+    const b = document.createElement("button"); b.className = "btn small" + (cls === "ghost" || cls === "on" ? " ghost" : ""); b.innerHTML = btnText; b.onclick = fn; el.appendChild(b);
     list.appendChild(el);
   };
   const buy = (price, name, then) => { if (Wallet.spend(price, name)) { then(); saveState(); tone(880, 0.1, "square", 0.05); tone(1320, 0.12, "square", 0.05, 0, 0.08); renderShop(); } else showToast("Nicht genug Münzen"); };
   head("Booster (einmal pro Runde)");
-  for (const bo of BOOSTERS) row(bo.icon, `${bo.name} · ${state.boost[bo.id] || 0}×`, bo.desc, `🪙 ${bo.price}`, "", () => buy(bo.price, bo.name, () => { state.boost[bo.id] = (state.boost[bo.id] || 0) + 1; }));
+  for (const bo of BOOSTERS) row(boIcon(bo), `${bo.name} · ${state.boost[bo.id] || 0}×`, bo.desc, `${coinIco()} ${bo.price}`, "", () => buy(bo.price, bo.name, () => { state.boost[bo.id] = (state.boost[bo.id] || 0) + 1; }));
   head("Kugel-Designs");
   for (const s of SKINS) {
     const own = state.skins.own.includes(s.id), on = state.skins.ball === s.id;
-    row(miniBall({ k: SKINS.indexOf(s) % 6, skin: s.id }), s.name, s.desc, on ? "✓ Aktiv" : own ? "Wählen" : `🪙 ${s.price}`, on ? "on" : own ? "ghost" : "",
+    row(miniBall({ k: SKINS.indexOf(s) % 6, skin: s.id }), s.name, s.desc, on ? "✓ Aktiv" : own ? "Wählen" : `${coinIco()} ${s.price}`, on ? "on" : own ? "ghost" : "",
       () => { if (on) return; if (own) { state.skins.ball = s.id; saveState(); renderShop(); } else buy(s.price, s.name, () => { state.skins.own.push(s.id); state.skins.ball = s.id; }); });
   }
   head("Kanonen");
   for (const c of CANNONS) {
     const own = state.skins.own.includes(c.id), on = state.skins.cannon === c.id;
-    row(`<span style="color:${c.color}">▲</span>`, c.name, "Farbe deiner Kanone", on ? "✓ Aktiv" : own ? "Wählen" : `🪙 ${c.price}`, on ? "on" : own ? "ghost" : "",
+    row(`<span style="color:${c.color}">▲</span>`, c.name, "Farbe deiner Kanone", on ? "✓ Aktiv" : own ? "Wählen" : `${coinIco()} ${c.price}`, on ? "on" : own ? "ghost" : "",
       () => { if (on) return; if (own) { state.skins.cannon = c.id; saveState(); renderShop(); } else buy(c.price, c.name, () => { state.skins.own.push(c.id); state.skins.cannon = c.id; }); });
   }
 }
@@ -1251,15 +1278,15 @@ function renderTasks() {
   const add = (icon, title, sub, prog, btnText, enabled, fn) => {
     const el = document.createElement("div"); el.className = "item";
     el.innerHTML = `<div class="ic">${icon}</div><div class="tx"><b>${title}</b><span>${sub}</span>${prog === null ? "" : `<div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`}</div>`;
-    const b = document.createElement("button"); b.className = "btn small" + (enabled ? "" : " ghost"); b.textContent = btnText; b.disabled = !enabled; b.onclick = fn; el.appendChild(b);
+    const b = document.createElement("button"); b.className = "btn small" + (enabled ? "" : " ghost"); b.innerHTML = btnText; b.disabled = !enabled; b.onclick = fn; el.appendChild(b);
     box.appendChild(el);
   };
   const st = Wallet.streak();
   add("🎁", "Tagesbonus", st > 1 ? `🔥 ${st} Tage in Folge – jeder Tag mehr bringt mehr` : "Komm jeden Tag wieder", null,
-    Wallet.bonusOpen() ? `+${Wallet.bonusAmount()} 🪙` : "✓", Wallet.bonusOpen(), () => { const n = Wallet.claimBonus(); if (n) { showToast(`+${n} Münzen`); jingle([659, 880, 1046]); } renderTasks(); });
+    Wallet.bonusOpen() ? `+${Wallet.bonusAmount()} ${coinIco()}` : "✓", Wallet.bonusOpen(), () => { const n = Wallet.claimBonus(); if (n) { showToast(`+${n} Münzen`); jingle([659, 880, 1046]); } renderTasks(); });
   Wallet.tasks().forEach((t, i) => {
     const done = t.prog >= t.n;
-    add(t.claimed ? "✅" : done ? "🎉" : "🎯", t.text, `${t.prog} / ${t.n}`, t.prog / t.n, t.claimed ? "✓" : `+${t.reward} 🪙`, done && !t.claimed,
+    add(t.claimed ? "✅" : done ? "🎉" : "🎯", t.text, `${t.prog} / ${t.n}`, t.prog / t.n, t.claimed ? "✓" : `+${t.reward} ${coinIco()}`, done && !t.claimed,
       () => { const n = Wallet.claim(i); if (n) { showToast(`+${n} Münzen`); jingle([659, 880, 1046]); } renderTasks(); });
   });
 }
@@ -1407,7 +1434,7 @@ function finishDuel(won) {
   $("endTitle").innerHTML = won ? `<span class="win">Du hast das Duell gewonnen!</span>` : `<span class="lose">Dein Freund war diesmal besser</span>`;
   $("endStars").textContent = won ? "🏆" : "🤝"; $("endStars").classList.remove("hidden");
   $("endScore").textContent = `${d.score[me]} : ${d.score[1 - me]}`;
-  $("endNote").innerHTML = `<b class="coin">+${coins} 🪙</b> · Duell-Siege insgesamt: ${state.duelWins}`;
+  $("endNote").innerHTML = `<b class="coin">+${coins} ${coinIco()}</b> · Duell-Siege insgesamt: ${state.duelWins}`;
   $("endMain").textContent = "Revanche"; $("endMain").onclick = () => {
     if (!app.net) return toMenu("Verbindung getrennt.");
     if (app.role === "host") startDuelMatch(); else { app.net.send({ k: "again" }); $("endNote").textContent = "Warte auf deinen Freund …"; }
@@ -1501,7 +1528,7 @@ $("shareBtn").onclick = async () => {
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => { refreshMenu(); showPanel("menuPanel"); };
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
-window.BL = { app, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y };
+window.BL = { app, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y, GRAFIK, IMG };
 
 toMenu();
 if (params.get("join")) { $("codeInput").value = params.get("join"); joinGame(params.get("join")); history.replaceState(null, "", location.pathname + (LOCAL_NET ? "?net=local" : "")); }

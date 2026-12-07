@@ -8,6 +8,12 @@ So geht's:
 - **Bild schicken:** Das fertige Bild in den Chat mit Claude schicken und die Nummer dazuschreiben, z. B. „4 Knopf gelb“.
 - **Dateiname:** Die Datei, in der das Bild später im Spiel liegt, steht jeweils in Klammern.
 
+## Stand
+- **Eingebaut (16):** 10b–10j Symbole (Endlos, Täglich, Duell, Shop, Aufgaben, Münze, Stern, Ton, Hilfe),
+  11 Kugeln in allen 6 Farben, 12 Bombe.
+- **Fehlt noch:** 1 Start-Hintergrund, 2 Spiel-Hintergrund, 3 Logo, 4–8 Knöpfe, 9 Fenster-Rahmen,
+  10a Symbol Abenteuer, 13 Blitzkugel, 14 Regenbogenkugel, 15 Steinkugel, 16 Kanone, 17 App-Symbol.
+
 ## Teil 1 – Startbildschirm und Menü
 
 ### 1 · Start-Hintergrund (9:16, `grafik/start.jpg`)

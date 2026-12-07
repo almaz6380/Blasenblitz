@@ -46,9 +46,22 @@ Arbeitsanweisung für jede Claude-Code-Sitzung an diesem Spiel. Lies sie komplet
 | `index.html` | Das komplette Spiel |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Installierbare Web-App. Bei Änderungen an `sw.js` oder gespeicherten Dateien `VERSION` hochzählen |
 | `werkzeug/icons.js` | Zeichnet die Icons neu (Playwright) |
+| `grafik/`, `werkzeug/freistellen.js` | Bilder aus Gemini und das Werkzeug, das sie freistellt (siehe „Grafik“) |
 | `tests/sim.test.js` | Spielkern ohne Browser |
 | `tests/ui.test.js` | Solo-Modi, Shop, Aufgaben und Speichern im simulierten iPhone |
 | `tests/online.test.js` | Duell mit zwei Fenstern: `local` (BroadcastChannel) oder `peer` (echter Dienst) |
+
+## Grafik
+- **Herkunft:** Der User erzeugt die Bilder mit Gemini. Die Prompts stehen in `GRAFIK-PROMPTS.md` (Stil „Bonbon-Glanz“).
+- **Freistellen:** `node werkzeug/freistellen.js <roh> grafik/<name>.png [größe]` entfernt den einfarbigen
+  Hintergrund (Magenta oder Grün), schneidet zu und speichert ein quadratisches PNG (Standard 128 px). Rohbilder
+  gehören nicht ins Repo.
+- **Einbau:** Die Liste `GRAFIK` in `index.html` lädt jedes Bild. Fehlt eins, bleibt die gezeichnete Kugel bzw. das
+  Emoji. Ist ein Bild geladen, wird der Sprite-Speicher geleert.
+  - `kugel-0` … `kugel-5`: Kugeln im Design „Glanz“. Münz- und Eis-Auflage werden darübergezeichnet.
+  - `bombe`: Bombe in allen Designs und im Shop.
+  - `symbol-*`: Menü-Knöpfe, Shop, Aufgaben, Münze (auch im Spiel oben rechts), Sterne im Ergebnis.
+- **Neue Datei:** in `GRAFIK` und in `SHELL` von `sw.js` eintragen und `VERSION` hochzählen.
 
 ## Spielkern (SIM-Block)
 Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(352, 1000)`, Verlustlinie

@@ -24,6 +24,12 @@ fs.mkdirSync(shots, { recursive: true });
   await page.waitForTimeout(1200);
   check(await page.isVisible("#menuPanel"), "Menü sichtbar");
   check(await coins() === 100, "Neue Geldbörse startet mit 100 Münzen");
+  const bilder = await page.evaluate(() => Promise.all(BL.GRAFIK.map(n => new Promise(ok => {
+    const im = new Image(); im.onload = () => ok(im.naturalWidth > 0 ? null : n); im.onerror = () => ok(n); im.src = `grafik/${n}.png`;
+  }))));
+  const fehlt = bilder.filter(Boolean);
+  check(fehlt.length === 0, `Alle ${bilder.length} Grafiken laden${fehlt.length ? " – fehlt: " + fehlt.join(", ") : ""}`);
+  check(await page.locator("#menuPanel img.ico").count() >= 6, "Menü-Knöpfe zeigen Bild-Symbole");
   await shot("1-menu");
 
   // Tagesbonus abholen
