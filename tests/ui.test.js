@@ -4,7 +4,7 @@
 "use strict";
 const path = require("path"), fs = require("fs");
 const { chromium, devices } = require("playwright");
-const BASE = process.env.BL_URL || "http://localhost:8766/";
+const BASE = process.env.BL_URL || "http://localhost:8766/?probewerbung";   // Probe-Werbung: Video-Abläufe ohne echte Werbung
 const shots = path.join(__dirname, "screenshots");
 fs.mkdirSync(shots, { recursive: true });
 

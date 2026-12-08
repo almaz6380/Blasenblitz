@@ -123,6 +123,8 @@
   .item.on { border-color: var(--accent); }
   .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; margin-top: 5px; }
   .bar i { display: block; height: 100%; background: var(--good); }
+  .ohne-online [data-braucht~="online"], .ohne-rang [data-braucht~="rang"], .ohne-werbung [data-braucht~="werbung"] { display: none !important; }
+  .ohne-online [data-ohne="online"] { display: revert; } [data-ohne] { display: none; }
   input.code { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.06);
     color: var(--text); font: inherit; font-size: 22px; font-weight: 800; letter-spacing: .3em; text-align: center; user-select: text; -webkit-user-select: text; }
   .bigcode { font-size: 54px; font-weight: 900; letter-spacing: .18em; text-align: center; color: var(--accent); line-height: 1.1; }
@@ -179,7 +181,7 @@
 
   <!-- Hauptmenü -->
   <div class="panel" id="menuPanel">
-    <div class="wallet"><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span><button class="gear" id="rankBtn" aria-label="Rangliste">🏆</button><button class="gear" id="setBtn" aria-label="Einstellungen">⚙️</button></div>
+    <div class="wallet"><span><span data-ico="symbol-muenze">🪙</span> <span class="coin" id="mCoins">0</span></span><span id="mStreak" class="note"></span><button class="gear" id="rankBtn" aria-label="Rangliste" data-braucht="rang">🏆</button><button class="gear" id="setBtn" aria-label="Einstellungen">⚙️</button></div>
     <button class="btn" id="advBtn">🗺️ Abenteuer</button>
     <div class="row">
       <button class="btn alt" id="endlessBtn">♾️ Endlos</button>
@@ -251,9 +253,9 @@
     <div class="title">👥 Duell</div>
     <div id="lobbyStart" style="display:flex;flex-direction:column;gap:9px">
       <div class="note">Ihr spielt gleichzeitig dasselbe Feld. Wer Kugeln fallen lässt oder Combos schafft, schickt dem anderen graue Kugeln. Wer zuerst unten ankommt, verliert die Runde. Zwei Runden gewinnen.</div>
-      <button class="btn" id="hostBtn">Freund einladen</button>
-      <div class="row"><input class="code" id="codeInput" inputmode="numeric" maxlength="4" placeholder="Code"><button class="btn alt small" id="joinBtn">Beitreten</button></div>
-      <div class="label" style="text-align:center;margin-top:6px">Oder gegen den Computer</div>
+      <button class="btn" id="hostBtn" data-braucht="online">Freund einladen</button>
+      <div class="row" data-braucht="online"><input class="code" id="codeInput" inputmode="numeric" maxlength="4" placeholder="Code"><button class="btn alt small" id="joinBtn">Beitreten</button></div>
+      <div class="label" style="text-align:center;margin-top:6px"><span data-braucht="online">Oder gegen den Computer</span><span data-ohne="online">Gegen den Computer</span></div>
       <div class="row"><button class="btn ghost" data-bot="leicht">Leicht</button><button class="btn ghost" data-bot="mittel">Mittel</button><button class="btn ghost" data-bot="schwer">Schwer</button></div>
     </div>
     <div id="lobbyHost" class="hidden" style="display:flex;flex-direction:column;gap:9px">
@@ -261,7 +263,7 @@
       <div class="bigcode" id="hostCode">----</div>
       <button class="btn alt" id="shareBtn">Einladung teilen</button>
     </div>
-    <div class="rivalen" id="lobbyRivalen"></div>
+    <div class="rivalen" id="lobbyRivalen" data-braucht="online"></div>
     <div class="status" id="lobbyStatus"></div>
     <button class="btn ghost" id="lobbyBack">Zurück</button>
   </div>
@@ -333,13 +335,14 @@
         <li><b>Abenteuer:</b> 1000 Level in 10 Welten, bis zu 3 Sterne pro Level. Jede Welt hat ihren Schwerpunkt, z. B. viel Eis im Eisgipfel. Eine geschaffte Welt bringt 500 Münzen.</li>
         <li><b>Endlos:</b> Von oben kommen immer neue Reihen. Wie lange hältst du durch?</li>
         <li><b>Tages-Rätsel:</b> Jeden Tag ein Feld, für alle gleich, ein Versuch, 40 Schüsse.</li>
-        <li><b>Duell:</b> gegen Freunde per Code oder Link, oder zum Üben gegen den Computer (leicht, mittel, schwer). Mit 😀 schickst du Emojis.</li>
+        <li data-braucht="online"><b>Duell:</b> gegen Freunde per Code oder Link, oder zum Üben gegen den Computer (leicht, mittel, schwer). Mit 😀 schickst du Emojis.</li>
+        <li data-ohne="online"><b>Duell:</b> gegen den Computer (leicht, mittel, schwer). Wer Kugeln fallen lässt, schickt dem anderen graue Kugeln.</li>
       </ul>
-      <h3>Belohnungen und Rangliste</h3>
+      <h3>Belohnungen</h3>
       <ul>
         <li><b>🎁 Belohnungen:</b> einmal am Tag gratis am Glücksrad drehen, alle 30 Sterne eine Truhe, Abzeichen in drei Stufen.</li>
-        <li><b>🏆 Rangliste:</b> Endlos-Punkte (Woche und immer), Tages-Rätsel und Sterne. Dafür brauchst du einen Namen (⚙️). Gespeichert werden nur Name und Punkte.</li>
-        <li><b>🎬 Videos:</b> freiwillig. Für ein kurzes Video gibt es Extra-Münzen, einen weiteren Dreh oder eine zweite Chance im Level.</li>
+        <li data-braucht="rang"><b>🏆 Rangliste:</b> Endlos-Punkte (Woche und immer), Tages-Rätsel und Sterne. Dafür brauchst du einen Namen (⚙️). Gespeichert werden nur Name und Punkte.</li>
+        <li data-braucht="werbung"><b>🎬 Videos:</b> freiwillig. Für ein kurzes Video gibt es Extra-Münzen, einen weiteren Dreh oder eine zweite Chance im Level.</li>
         <li><b>📤 Teilen:</b> Im Ergebnis machst du ein Bild von deinem Erfolg und schickst es Freunden.</li>
       </ul>
       <h3>Münzen</h3>
@@ -822,6 +825,17 @@ const params = new URLSearchParams(location.search);
 const LOCAL_NET = params.get("net") === "local";        // Test-Verbindung zwischen zwei Tabs, ohne Internet
 const NET_PREFIX = "blasenblitz-v2-";   // v2: Spielkern mit Farbbombe, Kette, Krone (v1 würde im Duell auseinanderlaufen)
 const PEER_URL = "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
+/* Wo läuft das Spiel?
+   - App (Capacitor): alles an, Werbung über AdMob.
+   - Plattform WELLapps (g<N>.wellapps.app): nur eigene Dateien erlaubt (CSP), darum kein Online-Duell, keine Rangliste,
+     keine eigene Werbung. Die Werbung zeigt dort die Plattform selbst.
+   - Sonstiges Web (github.io, blasenblitz.wellapps.app, lokal): Online und Rangliste an, keine Werbung.
+   ?probewerbung schaltet den 5-s-Platzhalter statt echter Werbung ein (für Tests). */
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const plugin = name => (NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
+const PLATTFORM = !NATIVE && /\.wellapps\.app$/.test(location.hostname) && location.hostname !== "blasenblitz.wellapps.app";
+const KANN = { online: !PLATTFORM, rang: !PLATTFORM, werbung: NATIVE || params.has("probewerbung") };
+for (const k in KANN) if (!KANN[k]) document.documentElement.classList.add("ohne-" + k);
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem("bl_" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -1155,7 +1169,12 @@ function blopp(f, delay = 0, vol = 0.11) {
   }
 }
 /** Vibration (nur Android; das iPhone kennt navigator.vibrate nicht). Folgt dem Ton-Schalter. */
-function buzz(p) { if (state.sound && state.vib && navigator.vibrate) try { navigator.vibrate(p); } catch {} }
+function buzz(p) {
+  if (!state.sound || !state.vib) return;
+  const H = plugin("Haptics");   // App: geht auch auf dem iPhone
+  if (H) { try { if (Array.isArray(p)) H.vibrate({ duration: p.reduce((a, b) => a + b, 0) }); else H.impact({ style: p >= 40 ? "HEAVY" : p >= 20 ? "MEDIUM" : "LIGHT" }); } catch {} return; }
+  if (navigator.vibrate) try { navigator.vibrate(p); } catch {}
+}
 
 /* Hintergrundmusik: ruhige Fünfton-Melodie mit Bass, selbst erzeugt, 4 Takte in Schleife. */
 const MUSIK = {
@@ -1798,6 +1817,14 @@ function ergebnisBild(e) {
 async function teileErgebnis() {
   const e = app.ergebnis; if (!e) return;
   const c = ergebnisBild(e), text = `🫧 Blasenblitz: ${e.titel} – ${e.gross}. Schaffst du mehr? ${SPIEL_URL}`;
+  const FS = plugin("Filesystem"), SH = plugin("Share");
+  if (FS && SH) {   // App: Bild ablegen und über das Teilen-Menü des Handys anbieten
+    try {
+      const w = await FS.writeFile({ path: "blasenblitz.png", data: c.toDataURL("image/png").split(",")[1], directory: "CACHE" });
+      await SH.share({ title: "Blasenblitz", text, files: [w.uri] });
+    } catch (err) { if (!/cancel/i.test(String(err && err.message))) showToast("Teilen nicht möglich"); }
+    return;
+  }
   const blob = await new Promise(ok => c.toBlob(ok, "image/png"));
   const file = blob && typeof File === "function" ? new File([blob], "blasenblitz.png", { type: "image/png" }) : null;
   try {
@@ -1827,11 +1854,17 @@ function showDailyResult(coins) {
   $("endAlt").textContent = "Abenteuer"; $("endAlt").onclick = openLevels;
   showPanel("endPanel");
 }
+/** Text teilen: in der App über das Share-Plugin, sonst Teilen-Menü des Browsers, sonst Zwischenablage. */
+async function teileText(text, url, title = "Blasenblitz") {
+  const SH = plugin("Share");
+  if (SH) { try { await SH.share({ title, text, url }); } catch {} return; }
+  try { if (navigator.share) { await navigator.share(url ? { title, text, url } : { text }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(url ? `${text}: ${url}` : text); showToast(url ? "Link kopiert" : "Ergebnis kopiert"); } catch { showToast(url || "Teilen nicht möglich"); }
+}
 async function shareDaily() {
   const d = state.daily, url = SPIEL_URL;
   const msg = `🫧 Blasenblitz Tages-Rätsel ${d.day.split("-").reverse().join(".")}: ${d.score.toLocaleString("de-DE")} Punkte ${d.won ? "✅ Feld leer" : ""}\nSchaffst du mehr? ${url}`;
-  try { if (navigator.share) { await navigator.share({ text: msg }); return; } } catch { return; }
-  try { await navigator.clipboard.writeText(msg); showToast("Ergebnis kopiert"); } catch { showToast("Teilen nicht möglich"); }
+  await teileText(msg);
 }
 function trackTasks(g, won) {
   const st = state.stats; st.pop += g.popped; st.fall += g.fallen; st.combo = Math.max(st.combo, g.bestStreak);
@@ -1933,15 +1966,16 @@ $("radBtn").onclick = () => {
 };
 
 /* Rangliste: Worker auf blasenblitz.wellapps.app (server/worker.js). Ohne Netz merkt sich das Spiel die Werte. */
-const RANG_API = location.hostname.endsWith("wellapps.app") ? "/api" : "https://blasenblitz.wellapps.app/api";
+const RANG_API = location.hostname === "blasenblitz.wellapps.app" ? "/api" : "https://blasenblitz.wellapps.app/api";
 function rangMelden(modus, wert, tag) {
+  if (!KANN.rang) return;
   const alt = state.rangOffen[modus];
   if (modus === "taeglich" || !alt || wert >= alt.wert || modus === "sterne") state.rangOffen[modus] = { wert, tag };
   saveState(); rangSenden();
 }
 let rangLaeuft = false;
 async function rangSenden() {
-  if (rangLaeuft || !state.name) return;
+  if (rangLaeuft || !state.name || !KANN.rang) return;
   rangLaeuft = true; const versucht = new Set();
   try {
     for (const modus of Object.keys(state.rangOffen)) {
@@ -1988,38 +2022,58 @@ $("rankNameBtn").onclick = () => {
   $("rankName").classList.add("hidden"); setTimeout(ladeRang, 600);
 };
 
-/* Werbung: nur freiwillige Belohnungs-Videos über Google „H5 Games Ads“ (Ad Placement API, adBreak type "reward").
-   AD_CLIENT leer ⇒ Probe-Modus: statt Video ein 5-s-Platzhalter, damit man den Ablauf sieht. */
-const AD_CLIENT = "";          // AdSense-Kennung, z. B. "ca-pub-1234567890123456", sobald das Konto freigegeben ist
-const AD_TEST = true;          // Test-Anzeigen von Google (data-adbreak-test); nach der Freigabe auf false stellen
+/* Werbung: nur freiwillige Belohnungs-Videos, nur in der App (Google AdMob über @capacitor-community/admob).
+   Im Web keine eigene Werbung: Auf WELLapps zeigt die Plattform ihre Werbung selbst.
+   ADS = AdMob-Kennungen der Belohnungs-Videos. Zurzeit Googles TEST-Kennungen (zeigen Test-Werbung, bringen kein Geld).
+   Echte Kennungen aus admob.google.com hier eintragen, dazu die App-IDs in
+   app/android/app/src/main/res/values/strings.xml und app/ios/App/App/Info.plist.
+   app/kopieren.js setzt ADS_TEST beim Bauen der Test-App auf true (BB_ADS_TEST=1). */
+const ADS = {
+  android: { reward: "ca-app-pub-3940256099942544/5224354917" },
+  ios:     { reward: "ca-app-pub-3940256099942544/1712485313" },
+};
+const ADS_TEST = false;
+const ADS_PROBE = {
+  android: { reward: "ca-app-pub-3940256099942544/5224354917" },
+  ios:     { reward: "ca-app-pub-3940256099942544/1712485313" },
+};
 const WERBUNG_PRO_TAG = 10, RAD_WERBUNG_PRO_TAG = 3;
-if (AD_CLIENT) {
-  window.adsbygoogle = window.adsbygoogle || [];
-  window.adBreak = window.adConfig = o => window.adsbygoogle.push(o);
-  const sc = document.createElement("script"); sc.async = true; sc.crossOrigin = "anonymous";
-  sc.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${AD_CLIENT}`;
-  sc.dataset.adClient = AD_CLIENT; if (AD_TEST) sc.dataset.adbreakTest = "on";
-  document.head.appendChild(sc);
-  window.adConfig({ preloadAdBreaks: "on", sound: "on" });
+const ad = { bereit: false, geladen: false, laeuft: false };
+const adPlugin = () => plugin("AdMob");
+const adIds = () => (ADS_TEST ? ADS_PROBE : ADS)[window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios" ? "ios" : "android"];
+async function adsInit() {   // Einwilligung (EU), dann Tracking-Frage (iPhone), dann erstes Video laden
+  const A = adPlugin(); if (!A) return;
+  try {
+    let info = await A.requestConsentInfo();
+    if (info && info.isConsentFormAvailable && info.status === "REQUIRED") info = await A.showConsentForm();
+    if (window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "ios") { try { await A.requestTrackingAuthorization(); } catch {} }
+    if (info && info.canRequestAds === false) return;
+    await A.initialize({});
+    ad.bereit = true; adLaden();
+  } catch { ad.bereit = false; }
+}
+function adLaden() {
+  const A = adPlugin(); if (!A || !ad.bereit || ad.geladen) return;
+  A.prepareRewardVideoAd({ adId: adIds().reward }).then(() => { ad.geladen = true; }).catch(() => {});
 }
 function werbungHeute() { if (state.werbung.tag !== todayStr()) state.werbung = { tag: todayStr(), n: 0, rad: 0 }; return state.werbung; }
-const werbungMoeglich = () => werbungHeute().n < WERBUNG_PRO_TAG;
-function zeigeWerbung(name, belohnung) {
+const werbungMoeglich = () => KANN.werbung && werbungHeute().n < WERBUNG_PRO_TAG;
+async function zeigeWerbung(name, belohnung) {
   if (!werbungMoeglich()) { showToast("Für heute keine Videos mehr"); return; }
   const fertig = () => { werbungHeute().n++; saveState(); belohnung(); belohnungKlang(); };
-  if (AD_CLIENT && window.adBreak) {
-    let gegeben = false;
-    window.adBreak({
-      type: "reward", name,
-      beforeAd: () => { if (ac) ac.suspend(); }, afterAd: () => { if (ac && state.sound) ac.resume(); },
-      beforeReward: zeigen => zeigen(),
-      adViewed: () => { gegeben = true; fertig(); },
-      adDismissed: () => showToast("Video abgebrochen, keine Belohnung"),
-      adBreakDone: info => { if (!gegeben && info && info.breakStatus !== "dismissed" && info.breakStatus !== "viewed") showToast("Gerade kein Video da. Später nochmal versuchen."); },
-    });
+  const A = adPlugin();
+  if (A) {
+    if (ad.laeuft) return;
+    if (!ad.bereit || !ad.geladen) { showToast("Gerade kein Video da. Später nochmal versuchen."); adLaden(); return; }
+    ad.laeuft = true; ad.geladen = false; if (ac) try { ac.suspend(); } catch {}
+    let ok = false;
+    try { ok = !!(await A.showRewardVideoAd()); } catch { ok = false; }
+    ad.laeuft = false; if (ac && state.sound) try { ac.resume(); } catch {}
+    if (ok) fertig(); else showToast("Video abgebrochen, keine Belohnung");
+    adLaden();
     return;
   }
-  // Probe-Modus
+  // Probe-Modus (?probewerbung, oder App ohne Werbe-Baustein)
   const box = $("werbeProbe"); let n = 5; $("werbeZeit").textContent = n; box.classList.remove("hidden");
   const iv = setInterval(() => { n--; $("werbeZeit").textContent = n; if (n <= 0) { clearInterval(iv); box.classList.add("hidden"); fertig(); } }, 1000);
 }
@@ -2191,6 +2245,7 @@ function openLobby() {
 }
 function closeNet() { if (app.net) { try { app.net.close(); } catch {} app.net = null; } app.oppName = ""; app.emos = []; }
 function hostGame(tries = 0) {
+  if (!KANN.online) return;
   initAudio(); closeNet();
   app.role = "host"; app.code = String(1000 + Math.floor(Math.random() * 9000));
   $("lobbyStart").classList.add("hidden"); $("lobbyHost").classList.remove("hidden");
@@ -2207,6 +2262,7 @@ function hostGame(tries = 0) {
   };
 }
 function joinGame(code) {
+  if (!KANN.online) return;
   initAudio(); closeNet();
   code = String(code || "").replace(/\D/g, "");
   if (code.length !== 4) { showPanel("lobbyPanel"); lobbyStatus("Bitte den 4-stelligen Code eingeben.", true); return; }
@@ -2413,18 +2469,25 @@ $("joinBtn").onclick = () => joinGame($("codeInput").value);
 $("codeInput").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("codeInput").value); });
 $("lobbyBack").onclick = () => { closeNet(); toMenu(); };
 $("shareBtn").onclick = async () => {
-  const url = `${location.origin}${location.pathname}?join=${app.code}${LOCAL_NET ? "&net=local" : ""}`;
-  const msg = `Spiel Blasenblitz gegen mich! Code ${app.code}`;
-  try { if (navigator.share) { await navigator.share({ title: "Blasenblitz-Duell", text: msg, url }); return; } } catch { return; }
-  try { await navigator.clipboard.writeText(`${msg}: ${url}`); showToast("Link kopiert"); } catch { showToast(url); }
+  const url = NATIVE ? `https://blasenblitz.wellapps.app/?join=${app.code}` : `${location.origin}${location.pathname}?join=${app.code}${LOCAL_NET ? "&net=local" : ""}`;
+  await teileText(`Spiel Blasenblitz gegen mich! Code ${app.code}`, url, "Blasenblitz-Duell");
 };
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => { refreshMenu(); showPanel("menuPanel"); };
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
-window.BL = { app, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y, GRAFIK, IMG, grafikDatei, ergebnisBild, saveState, weltBild };
+if (!NATIVE && !PLATTFORM && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (NATIVE) {   // App: Werbe-Einwilligung, Zurück-Taste unter Android
+  adsInit();
+  const AP = plugin("App");
+  if (AP) AP.addListener("backButton", () => {
+    if (app.mode !== "menu") { $("quitBtn").click(); return; }
+    if ($("menuPanel").classList.contains("hidden")) { refreshMenu(); showPanel("menuPanel"); return; }
+    AP.exitApp();
+  });
+}
+window.BL = { app, KANN, NATIVE, PLATTFORM, state, Wallet, Game, Board, Bot, trace, startGame, openPre, toMenu, levelParams, FX, FY, CW, CH, SHOOT_X, SHOOT_Y, GRAFIK, IMG, grafikDatei, ergebnisBild, saveState, weltBild };
 
 toMenu();
-if (params.get("join")) { $("codeInput").value = params.get("join"); joinGame(params.get("join")); history.replaceState(null, "", location.pathname + (LOCAL_NET ? "?net=local" : "")); }
+if (params.get("join") && KANN.online) { $("codeInput").value = params.get("join"); joinGame(params.get("join")); history.replaceState(null, "", location.pathname + (LOCAL_NET ? "?net=local" : "")); }
 requestAnimationFrame(frame);
 </script>
 </body>

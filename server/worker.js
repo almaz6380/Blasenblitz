@@ -2,7 +2,11 @@
 // Eigener Worker, unabhängig von plattform-production. Bereitstellen: werkzeug/server-deploy.sh
 const QUELLE = "https://almaz6380.github.io/Blasenblitz";
 const MODI = { endlos: 2000000, taeglich: 200000, sterne: 3000 };   // Höchstwerte gegen offensichtlichen Unsinn
-const ERLAUBT = [/^https:\/\/blasenblitz\.wellapps\.app$/, /^https:\/\/almaz6380\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const ERLAUBT = [/^https:\/\/blasenblitz\.wellapps\.app$/, /^https:\/\/almaz6380\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/,
+  /^https:\/\/localhost$/, /^capacitor:\/\/localhost$/];   // die letzten beiden: Store-App (Android, iPhone)
+/* Seit Blasenblitz auf WELLapps steht, leitet die Startseite dorthin um. Leer = keine Umleitung.
+   Einladungs-Links (?join=…) und alle anderen Dateien bleiben hier, damit Online-Duelle und installierte Fassungen gehen. */
+const PLATTFORM_SPIEL = "";
 const SPERRWOERTER = ["nazi", "hitler", "fick", "fuck", "hure", "nigg", "schlampe", "wichser", "fotze", "porn"];
 
 export default {
@@ -17,6 +21,8 @@ export default {
 async function spiel(req, url) {
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Nur GET", { status: 405 });
   const pfad = url.pathname === "/" ? "/" : url.pathname;
+  if (PLATTFORM_SPIEL && (pfad === "/" || pfad === "/index.html") && !url.searchParams.has("join") && !url.searchParams.has("net"))
+    return Response.redirect(PLATTFORM_SPIEL, 301);
   const r = await fetch(QUELLE + pfad + url.search, { cf: { cacheTtl: 60, cacheEverything: true }, redirect: "follow" });
   const h = new Headers(r.headers);
   for (const k of ["x-github-request-id", "x-fastly-request-id", "x-served-by", "x-cache", "x-cache-hits", "x-timer", "via", "set-cookie"]) h.delete(k);
