@@ -6,7 +6,7 @@ const ERLAUBT = [/^https:\/\/blasenblitz\.wellapps\.app$/, /^https:\/\/almaz6380
   /^https:\/\/localhost$/, /^capacitor:\/\/localhost$/];   // die letzten beiden: Store-App (Android, iPhone)
 /* Seit Blasenblitz auf WELLapps steht, leitet die Startseite dorthin um. Leer = keine Umleitung.
    Einladungs-Links (?join=…) und alle anderen Dateien bleiben hier, damit Online-Duelle und installierte Fassungen gehen. */
-const PLATTFORM_SPIEL = "";
+const PLATTFORM_SPIEL = "https://wellapps.app/spiel/18";
 const SPERRWOERTER = ["nazi", "hitler", "fick", "fuck", "hure", "nigg", "schlampe", "wichser", "fotze", "porn"];
 
 export default {

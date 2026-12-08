@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Blasenblitz</string>
+    <string name="title_activity_main">Blasenblitz</string>
+    <string name="package_name">io.github.almaz6380.blasenblitz</string>
+    <string name="custom_url_scheme">io.github.almaz6380.blasenblitz</string>
+    <!-- AdMob-App-Kennung (Android). Zurzeit Googles TEST-Kennung; echte Kennung aus admob.google.com hier eintragen -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

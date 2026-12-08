@@ -30,10 +30,12 @@ GitHub Pages durch (etwa 1 Minute nach einem Push aktuell) und führt die Rangli
 - **Keine Kosten:** nur Gratis-Tarife. Es gibt nur Spielmünzen, nie Käufe mit echtem Geld.
 - **Server und Werbung (Entscheidung des Users vom 07.12.2026):**
   - Erlaubt sind genau ein eigener Cloudflare-Worker mit D1 für Rangliste und Auslieferung (siehe unten) und
-    **nur freiwillige Belohnungs-Videos**.
+    **nur freiwillige Belohnungs-Videos**, und zwar **nur in der Store-App** (AdMob, Entscheidung vom 08.12.2026).
+  - Im Web zeigt Blasenblitz keine eigene Werbung. Werbung im Web macht die Plattform WELLapps, auf der das Spiel
+    als Spiel 18 steht (siehe „WELLapps“).
   - Keine Zwischenwerbung, keine Banner, ohne neue Anweisung.
   - Den Worker `plattform-production` und die Routen von `wellapps.app` nie anfassen. Dort laufen andere Projekte
-    (Worm Attack).
+    (Worm Attack). Spiele kommen nur über `tools/einstellen.mjs` der Plattform hinein (immer „wartet auf Prüfung“).
 - **Deutsch:** alle Texte im Spiel, in Kommentaren und in Commit-Nachrichten.
 - **Handy zuerst:**
   - Hochformat, Canvas 720 × 1280.
@@ -61,6 +63,12 @@ GitHub Pages durch (etwa 1 Minute nach einem Push aktuell) und führt die Rangli
 | `tests/online.test.js` | Duell mit zwei Fenstern: `local` (BroadcastChannel) oder `peer` (echter Dienst) |
 | `server/worker.js`, `server/schema.sql` | Cloudflare-Worker: Auslieferung von GitHub Pages und Ranglisten-API, D1-Tabelle `punkte` |
 | `werkzeug/server-deploy.sh` | Legt Datenbank, Worker und Route an bzw. aktualisiert sie (mehrfach aufrufbar) |
+| `werkzeug/plattform-paket.js` | Baut den Upload-Ordner für WELLapps (Plattform-Modus fest eingeschaltet) |
+| `tests/umgebung.test.js` | Plattform (mit derselben CSP wie WELLapps) und App (AdMob-Stub) |
+| `app/` | Store-App mit Capacitor 9 (Android, iPhone). `app/kopieren.js` kopiert das Spiel nach `app/www/` |
+| `.github/workflows/app.yml` | Baut die App bei jeder Änderung (Test-APK, iOS-Simulator; mit Geheimnissen Store-Dateien und Upload) |
+| `store/` | Anleitung für den User (`store/README.md`), Texte, Bilder (`store/werkzeug/bilder.js`), Kontakt, Version |
+| `datenschutz.html` | Datenschutzerklärung (für App und Stores), Kontaktdaten aus `store/kontakt.json` |
 
 ## Grafik
 - **Herkunft:** Der User erzeugt die Bilder mit Gemini. Die Prompts stehen in `GRAFIK-PROMPTS.md` (Stil „Bonbon-Glanz“).
@@ -209,20 +217,65 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 - **Tests:** `ui.test.js` und `online.test.js` fangen `/api/` ab und sprechen die echte Rangliste nie an.
 - **Service-Worker:** `/api/` wird nie zwischengespeichert.
 
-## Werbung (nur Belohnungs-Videos)
-- **Google „H5 Games Ads“** (Ad Placement API, `adBreak({ type: "reward" })`).
-- **Probe-Modus:** Ist `AD_CLIENT` leer, zeigt das Spiel statt des Videos einen 5-Sekunden-Platzhalter.
+## Drei Umgebungen (`KANN`)
+- **Erkennung** am Anfang des Hauptskripts:
+  - `NATIVE`: Capacitor-App.
+  - `PLATTFORM`: `*.wellapps.app` außer `blasenblitz.wellapps.app`. Im Upload-Paket fest auf true gesetzt.
+- **`KANN = { online, rang, werbung }`:**
+  - Plattform: alles aus. Dort sperrt eine CSP alle fremden Server.
+  - App: alles an.
+  - Sonstiges Web: Online und Rangliste an, Werbung aus.
+- **Ausblenden:**
+  - Elemente mit `data-braucht="online|rang|werbung"` verschwinden über die Klasse `ohne-…` an `<html>`.
+  - `data-ohne="online"` zeigt den Ersatz (z. B. „Gegen den Computer“).
+  - Funktionen prüfen `KANN` selbst: `hostGame`, `joinGame`, `rangMelden`, `werbungMoeglich`.
+- **Service-Worker** nur im sonstigen Web.
+- **`?probewerbung`** schaltet im Web den 5-s-Platzhalter ein. `ui.test.js` nutzt das.
+
+## WELLapps (Spiel 18)
+- **Plattform-Repo:** brainstorm, Zweig `claude/epic-maxwell-xy8d3p`, Ordner `plattform/`.
+  - Nur dessen `tools/` benutzen, nie `src/` ändern oder die Plattform deployen.
+  - Konto `kontakt@wellapps.app`, Kategorie Geschick.
+- **Neue Version hochladen:**
+  ```bash
+  node werkzeug/plattform-paket.js /tmp/paket
+  cd <plattform> && node tools/pruefen.mjs /tmp/paket bild.png      # keine gesperrten Verbindungen, keine Fehler
+  UPDATE=18 SYMBOL=… SCREENS=… node tools/einstellen.mjs /tmp/paket kontakt@wellapps.app "Blasenblitz" "Geschick" "<Text>" vorschau.jpg
+  ```
+  - Umgebung: `CLOUDFLARE_ACCOUNT_ID=786a5c47bdc8bbd933efe2763b957d70`, `CLOUDFLARE_API_TOKEN=platzhalter` (der Proxy
+    setzt den echten).
+  - Danach gibt der User die neue Version in `wellapps.app/admin` frei.
+- **Umleitung:** `PLATTFORM_SPIEL` in `server/worker.js` leitet `/` und `/index.html` von `blasenblitz.wellapps.app`
+  auf `wellapps.app/spiel/18` um.
+  - Nicht umgeleitet werden Einladungs-Links (`?join=`), `/api/` und alle anderen Dateien.
+  - Erst deployen, wenn Spiel 18 freigegeben ist.
+
+## Werbung (nur Belohnungs-Videos, nur in der App)
+- **Technik:** Google AdMob über `@capacitor-community/admob`, wie bei Worm Attack.
+  - `adsInit()`: Einwilligung (UMP), auf dem iPhone dazu die Tracking-Frage.
+  - `zeigeWerbung()` zeigt das vorgeladene Video und lädt das nächste vor.
+  - ⚙️ → „Werbe-Einstellungen“ ruft `showPrivacyOptionsForm`.
+- **Kennungen:**
+  - `ADS` in `index.html` sowie die App-IDs in `strings.xml` und `Info.plist`.
+  - Zurzeit Googles Test-Kennungen, die echten schickt der User (`store/README.md`, Schritt F).
+  - Die Test-APK baut mit `BB_ADS_TEST=1` immer Probe-Werbung ein.
 - **Plätze:**
   - Ergebnis: Münzen extra, oder nach dem Verlieren im Abenteuer weiterspielen (einmal pro Versuch).
   - Glücksrad: bis zu 3× am Tag nochmal drehen.
   - Shop: +25 Münzen.
   - Höchstens 10 Videos am Tag (`WERBUNG_PRO_TAG`).
-- **Zum Geldverdienen:**
-  1. Der User braucht ein AdSense-Konto mit Freigabe für H5-Spiele-Anzeigen und die Website `wellapps.app`.
-  2. Dann `AD_CLIENT = "ca-pub-…"` eintragen und nach dem Test `AD_TEST = false` setzen.
-  3. `ads.txt` muss unter `https://wellapps.app/ads.txt` liegen. Das ist die Domain von `plattform-production`,
-     darum nur mit Zustimmung des Users.
-  4. Erst mit echtem Konto prüfen, ob das Video im Handy-Browser zuverlässig startet.
+
+## Store-App
+- **Grundlage:** gebaut nach dem Muster von Worm Attack. Worm Attack selbst nie ändern.
+- **Kennung:** `io.github.almaz6380.blasenblitz`.
+- **Bauen:**
+  - Lokal: `cd app && npm ci && node kopieren.js && npx -y node@24 node_modules/@capacitor/cli/bin/capacitor sync`.
+    Die Capacitor-CLI braucht Node 24.
+  - Symbole: `npm run symbole`, aus `app/assets/`.
+- **Android-Schlüssel:** Der User hat ihn bekommen. Geheimnisse `BB_KEYSTORE_BASE64` und `BB_KEYSTORE_PASSWORD`.
+- **Apple:** dieselben Geheimnisse wie bei Worm Attack.
+- **Rangliste:** `RANG_API` zeigt in der App absolut auf `blasenblitz.wellapps.app`. Der Worker erlaubt die
+  Herkünfte `https://localhost` und `capacitor://localhost`.
 
 ## Oberfläche und Spielgefühl
 - **Ton:** WebAudio, keine Dateien. `blopp()` für das Platzen (Tonhöhe steigt mit der Combo), `MUSIK` ist eine
@@ -249,8 +302,9 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
 ## Nächste Schritte (nur nach Rückmeldung des Users)
 1. **Auf echten Handys testen:** Den User bitten, auf iPhone und Android zu spielen, das Duell mit zwei Handys zu
    testen und zu sagen, ob es zu leicht oder zu schwer ist.
-2. **Werbung scharf schalten,** wenn der User eine AdSense-Kennung hat.
-3. **Später, nur auf Anweisung:** Store-App.
+2. **Freigabe von Spiel 18** auf WELLapps abwarten, dann die Umleitung deployen (`bash werkzeug/server-deploy.sh`).
+3. **Store-App:** Der User folgt `store/README.md`. Wenn er die AdMob-Kennungen schickt, trägt Claude sie ein. Wenn er
+   sagt, welche Kontaktdaten in `store/kontakt.json` sollen, trägt Claude sie ein.
 
 ## Arbeitsweise
 - **Vor jedem Commit:**
@@ -259,6 +313,7 @@ Alle Werte stehen als Konstanten am Anfang: `R = 32`, `COLS = 11`, Kanone bei `(
   python3 -m http.server 8766 &
   node tests/ui.test.js
   node tests/online.test.js local
+  node tests/umgebung.test.js
   ```
   Nach Änderungen am Netz-Code zusätzlich `node tests/online.test.js peer`.
 - **Oberfläche:** Bei Änderungen die Screenshots in `tests/screenshots/` ansehen.

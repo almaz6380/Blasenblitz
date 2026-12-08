@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.almaz6380.blasenblitz",
+  "appName": "Blasenblitz",
+  "webDir": "www",
+  "backgroundColor": "#120a24",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

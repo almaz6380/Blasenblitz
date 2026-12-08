@@ -1,0 +1,111 @@
+# Baut die App für Android und iPhone aus index.html (über Capacitor im Ordner app/).
+# Android: Test-App (APK) immer; Store-Datei (AAB) unterschrieben, sobald die Geheimnisse BB_KEYSTORE_BASE64 und
+#          BB_KEYSTORE_PASSWORD im Repo hinterlegt sind (Einstellungen → Secrets and variables → Actions).
+# iPhone:  Kontroll-Bau für den Simulator immer; Hochladen zu TestFlight (und auf main Einreichen zur Prüfung), sobald APPLE_TEAM_ID, APPLE_API_KEY_ID,
+#          APPLE_API_ISSUER_ID und APPLE_API_KEY_P8 hinterlegt sind.
+# Google Play: Mit dem Geheimnis PLAY_SERVICE_ACCOUNT_JSON lädt ein Lauf auf main die AAB direkt in die Produktion hoch.
+# Die fertigen Dateien liegen beim Lauf unter „Artifacts“ zum Herunterladen.
+name: App bauen
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["index.html", "datenschutz.html", "manifest.webmanifest", "grafik/**", "icons/**", "store/kontakt.json", "store/version.txt", "app/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      BB_KEYSTORE_BASE64: ${{ secrets.BB_KEYSTORE_BASE64 }}
+      BB_KEYSTORE_PASSWORD: ${{ secrets.BB_KEYSTORE_PASSWORD }}
+      BB_VERSION_CODE: ${{ github.run_number }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Spiel in die App kopieren
+        working-directory: app
+        run: |
+          for i in 1 2 3; do npm ci --fetch-timeout=60000 --fetch-retries=5 && break; echo "Download fehlgeschlagen, neuer Versuch"; sleep 20; done
+          node kopieren.js && npx cap sync android
+      - name: Test-App bauen (APK, mit Probe-Werbung)
+        working-directory: app
+        run: |
+          BB_ADS_TEST=1 node kopieren.js && npx cap copy android
+          cd android && ./gradlew --no-daemon assembleDebug
+      - name: Store-Datei bauen und unterschreiben (AAB)
+        if: env.BB_KEYSTORE_BASE64 != ''
+        working-directory: app/android
+        run: |
+          echo "$BB_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          (cd .. && node kopieren.js && npx cap copy android)   # Store-Datei: echte Werbung
+          BB_KEYSTORE="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blasenblitz-android-test-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: env.BB_KEYSTORE_BASE64 != ''
+        with:
+          name: blasenblitz-android-store-aab
+          path: app/android/app/build/outputs/bundle/release/app-release.aab
+      # Update automatisch zu Google Play (nur von main, nur mit Dienstkonto-Schlüssel), direkt zur Prüfung
+      - name: Versionshinweise vorbereiten
+        if: env.BB_KEYSTORE_BASE64 != '' && env.PLAY_SERVICE_ACCOUNT_JSON != '' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p whatsnew
+          head -c 500 store/texte/en/neu.txt > whatsnew/whatsnew-en-US
+          head -c 500 store/texte/de/neu.txt > whatsnew/whatsnew-de-DE
+      - name: Zu Google Play hochladen
+        if: env.BB_KEYSTORE_BASE64 != '' && env.PLAY_SERVICE_ACCOUNT_JSON != '' && github.ref == 'refs/heads/main'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.almaz6380.blasenblitz
+          releaseFiles: app/android/app/build/outputs/bundle/release/app-release.aab
+          tracks: production
+          status: completed
+          whatsNewDirectory: whatsnew
+
+  ios:
+    runs-on: macos-latest
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - name: Spiel in die App kopieren
+        working-directory: app
+        run: |
+          for i in 1 2 3; do npm ci --fetch-timeout=60000 --fetch-retries=5 && break; echo "Download fehlgeschlagen, neuer Versuch"; sleep 20; done
+          node kopieren.js && npx cap sync ios
+      - name: Kontroll-Bau für den Simulator
+        working-directory: app/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 30
+      - name: Unterschreiben und zu TestFlight hochladen
+        if: env.APPLE_API_KEY_P8 != ''
+        working-directory: app/ios/App
+        shell: bash
+        run: |
+          set -eo pipefail                                   # Fehler von xcodebuild nicht durch „| tail“ verschlucken
+          KEY="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"; printf '%s' "$APPLE_API_KEY_P8" > "$KEY"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY -authenticationKeyID $APPLE_API_KEY_ID -authenticationKeyIssuerID $APPLE_API_ISSUER_ID"
+          sed "s/TEAM_ID_PLATZHALTER/$APPLE_TEAM_ID/" ../../ios-export/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic MARKETING_VERSION="$(cat ../../../store/version.txt)" CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH archive | tail -n 30
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" $AUTH | tail -n 30
+      # Update automatisch bei Apple zur Prüfung einreichen (nur von main). Ist die Version gerade in Prüfung oder schon
+      # im Store, meldet das Skript das und reicht nichts ein (dann store/version.txt hochzählen).
+      - name: Bei Apple zur Prüfung einreichen
+        if: env.APPLE_API_KEY_P8 != '' && github.ref == 'refs/heads/main'
+        env:
+          ASC_BUILD: ${{ github.run_number }}
+        run: ASC_VERSION="$(cat store/version.txt)" node app/apple-einreichen.js

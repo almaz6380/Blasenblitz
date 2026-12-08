@@ -4,14 +4,18 @@ Ein eigener Bubble-Shooter fürs Handy, gemacht als Web-App. Du zielst mit dem F
 und zündest Spezialkugeln. Dazu gibt es Münzen mit Tagesbonus, Aufgaben und Shop, ein Online-Duell gegen Freunde
 und ein Duell gegen den Computer. 1000 Level in 10 Welten, Glücksrad, Truhen, Abzeichen und eine Rangliste.
 
-**Kostenlos:** keine Anmeldung und keine Käufe mit echtem Geld. Werbung gibt es nur als freiwillige Videos gegen eine
-Belohnung.
+**Kostenlos:** keine Anmeldung und keine Käufe mit echtem Geld. Werbung gibt es nur in der Store-App, und dort nur als
+freiwillige Videos gegen eine Belohnung.
 
 ## Spielen
 - **Lokal:** Im Ordner `python3 -m http.server 8766` starten und `http://localhost:8766/` öffnen.
   Ein Doppelklick auf `index.html` geht auch, dann aber ohne Installation und ohne Offline-Modus.
-- **Online:** `https://blasenblitz.wellapps.app/`. Ersatzadresse: `https://almaz6380.github.io/Blasenblitz/`, die
-  Rangliste funktioniert auch dort. Danach auf dem Handy öffnen und so installieren:
+- **Auf WELLapps:** `https://wellapps.app/spiel/18`. Dorthin leitet auch `https://blasenblitz.wellapps.app/` um. Auf
+  der Plattform gibt es kein Online-Duell mit Freunden, keine Rangliste und keine Videos, weil sie keine fremden
+  Server erlaubt.
+- **Volle Fassung im Browser:** `https://almaz6380.github.io/Blasenblitz/`, mit Online-Duell und Rangliste.
+- **App:** für Android und iPhone im Ordner `app/`. Veröffentlichen: siehe `store/README.md`.
+- **Als Web-App installieren** (volle Fassung öffnen, dann):
   - iPhone: *Teilen → Zum Home-Bildschirm*
   - Android: *App installieren*
 
@@ -146,5 +150,6 @@ python3 -m http.server 8766 &          # App lokal starten
 node tests/ui.test.js                  # Menü, Level 1, Shop, Endlos, Tages-Rätsel, Karte, Boss, Computer-Duell (Playwright, iPhone)
 node tests/online.test.js local        # Duell mit zwei Fenstern, ohne Internet
 node tests/online.test.js peer         # dasselbe über den echten PeerJS-Dienst
+node tests/umgebung.test.js            # Plattform WELLapps (ohne Online, Rangliste, Videos) und App (AdMob-Stub)
 node werkzeug/icons.js                 # App-Icons neu zeichnen
 ```

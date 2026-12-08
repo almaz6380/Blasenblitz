@@ -301,7 +301,9 @@
     <div class="label">Dein Name (für Rangliste und Duell)</div>
     <input class="code" id="nameInput" maxlength="16" autocomplete="nickname" placeholder="Name eingeben">
     <label class="item schalter"><span class="tx"><b>Farbenblind-Modus</b><span>Jede Farbe bekommt ein eigenes Zeichen</span></span><input type="checkbox" id="cbToggle"></label>
-    <label class="item schalter"><span class="tx"><b>Vibration</b><span>Nur auf Android-Handys</span></span><input type="checkbox" id="vibToggle"></label>
+    <label class="item schalter"><span class="tx"><b>Vibration</b><span>Im Browser nur auf Android-Handys</span></span><input type="checkbox" id="vibToggle"></label>
+    <button class="btn ghost small hidden" id="adSetBtn">Werbe-Einstellungen</button>
+    <a class="note hidden" id="datenschutzLink" href="datenschutz.html" style="text-align:center;color:inherit">Datenschutz</a>
     <button class="btn ghost" data-back>Zurück</button>
   </div>
 
@@ -2475,8 +2477,11 @@ $("shareBtn").onclick = async () => {
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => { refreshMenu(); showPanel("menuPanel"); };
 
 if (!NATIVE && !PLATTFORM && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (!PLATTFORM) $("datenschutzLink").classList.remove("hidden");   // auf WELLapps gilt deren Datenschutzerklärung
 if (NATIVE) {   // App: Werbe-Einwilligung, Zurück-Taste unter Android
   adsInit();
+  $("adSetBtn").classList.remove("hidden");
+  $("adSetBtn").onclick = async () => { const A = adPlugin(); try { if (A && A.showPrivacyOptionsForm) await A.showPrivacyOptionsForm(); else showToast("Gerade nicht möglich"); } catch { showToast("Gerade nicht möglich"); } };
   const AP = plugin("App");
   if (AP) AP.addListener("backButton", () => {
     if (app.mode !== "menu") { $("quitBtn").click(); return; }
